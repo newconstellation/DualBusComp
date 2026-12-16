@@ -1,0 +1,85 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    name: macOS (AU + VST3, universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE download
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-9.0.7-${{ runner.os }}
+
+      - name: Configure
+        run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build plugins and tests
+        run: cmake --build build --config Release --target DualBus_AU DualBus_VST3 DualBusTests -- -quiet
+
+      - name: DSP tests (null test, latency, bypass, curves)
+        run: build/DualBusTests_artefacts/Release/DualBusTests
+
+      - name: Ad-hoc sign
+        run: |
+          codesign --force --deep -s - "build/DualBus_artefacts/Release/AU/Dual Bus.component"
+          codesign --force --deep -s - "build/DualBus_artefacts/Release/VST3/Dual Bus.vst3"
+
+      - name: auval
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/DualBus_artefacts/Release/AU/Dual Bus.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx Dbus Ncst
+
+      - name: pluginval (VST3, strictness 10)
+        run: |
+          curl -sL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process "build/DualBus_artefacts/Release/VST3/Dual Bus.vst3"
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp -R "build/DualBus_artefacts/Release/AU/Dual Bus.component" dist/
+          cp -R "build/DualBus_artefacts/Release/VST3/Dual Bus.vst3" dist/
+          cd dist && ditto -c -k --sequesterRsrc --keepParent "Dual Bus.component" DualBus-AU-macOS.zip && ditto -c -k --sequesterRsrc --keepParent "Dual Bus.vst3" DualBus-VST3-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DualBus-macOS
+          path: dist/*.zip
+
+  linux:
+    name: Linux (VST3, tests, pluginval)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev \
+            libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libgl1-mesa-dev xvfb
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --target DualBus_VST3 DualBusTests
+
+      - name: DSP tests (null test, latency, bypass, curves)
+        run: build/DualBusTests_artefacts/Release/DualBusTests
+
+      - name: pluginval (VST3, strictness 10)
+        run: |
+          curl -sL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Linux.zip
+          unzip -q pluginval.zip
+          xvfb-run -a ./pluginval --strictness-level 10 --validate-in-process "build/DualBus_artefacts/Release/VST3/Dual Bus.vst3"
