@@ -39,10 +39,13 @@ namespace Graphite
     void fillFaderCap (juce::Graphics&, juce::Rectangle<float> r, int style); // 0 chrome, 1 blue, 2 amber
     void drawGlowLine (juce::Graphics&, const juce::Path& p, juce::Colour line, juce::Colour glow, float width = 2.2f);
 
+    struct Faces;
+
     class LookAndFeel : public juce::LookAndFeel_V4
     {
     public:
         LookAndFeel();
+        ~LookAndFeel() override;
 
         juce::Font getPopupMenuFont() override { return font (15.0f); }
         void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
@@ -52,5 +55,8 @@ namespace Graphite
                                 const juce::Colour* textColour) override;
         void drawPopupMenuSectionHeader (juce::Graphics&, const juce::Rectangle<int>&, const juce::String&) override;
         juce::Slider::SliderLayout getSliderLayout (juce::Slider&) override;
+
+    private:
+        juce::SharedResourcePointer<Faces> faces;   // keeps the embedded fonts loaded
     };
 }

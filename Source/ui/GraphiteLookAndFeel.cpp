@@ -3,32 +3,33 @@
 
 namespace Graphite
 {
-    namespace
+    // Embedded typefaces. They live only as long as some LookAndFeel holds them, so they are
+    // released while JUCE is still running rather than during static destruction when the
+    // plugin library unloads (which can crash in FreeType after JUCE has shut down).
+    struct Faces
     {
-        struct Faces
-        {
-            juce::Typeface::Ptr medium, semibold, bold, display;
-            Faces()
-            {
-                using namespace DualBusFonts;
-                medium   = juce::Typeface::createSystemTypefaceFor (BarlowMedium_ttf, BarlowMedium_ttfSize);
-                semibold = juce::Typeface::createSystemTypefaceFor (BarlowSemiBold_ttf, BarlowSemiBold_ttfSize);
-                bold     = juce::Typeface::createSystemTypefaceFor (BarlowBold_ttf, BarlowBold_ttfSize);
-                display  = juce::Typeface::createSystemTypefaceFor (MichromaRegular_ttf, MichromaRegular_ttfSize);
-            }
-        };
+        juce::Typeface::Ptr medium, semibold, bold, display;
+        static inline std::atomic<Faces*> current { nullptr };
 
-        const Faces& faces()
+        Faces()
         {
-            static Faces f;
-            return f;
+            using namespace DualBusFonts;
+            medium   = juce::Typeface::createSystemTypefaceFor (BarlowMedium_ttf, BarlowMedium_ttfSize);
+            semibold = juce::Typeface::createSystemTypefaceFor (BarlowSemiBold_ttf, BarlowSemiBold_ttfSize);
+            bold     = juce::Typeface::createSystemTypefaceFor (BarlowBold_ttf, BarlowBold_ttfSize);
+            display  = juce::Typeface::createSystemTypefaceFor (MichromaRegular_ttf, MichromaRegular_ttfSize);
+            current = this;
         }
-    }
+
+        ~Faces() { current = nullptr; }
+    };
 
     juce::Font font (float height, Weight w, float tracking)
     {
-        const auto& f = faces();
-        auto face = w == Weight::semibold ? f.semibold : w == Weight::bold ? f.bold : w == Weight::display ? f.display : f.medium;
+        auto* f = Faces::current.load();
+        if (f == nullptr)
+            return juce::Font (juce::FontOptions (height * 1.2f).withKerningFactor (tracking));
+        auto face = w == Weight::semibold ? f->semibold : w == Weight::bold ? f->bold : w == Weight::display ? f->display : f->medium;
         // CSS px sizes in the mockup are em sizes; JUCE heights are ascent + descent (~1.2 em for Barlow).
         return juce::Font (juce::FontOptions (face).withHeight (height * 1.2f).withKerningFactor (tracking));
     }
@@ -174,6 +175,8 @@ namespace Graphite
         setColour (juce::TooltipWindow::textColourId, Col::textHi);
         setColour (juce::TooltipWindow::outlineColourId, juce::Colour (0xff3b3f44));
     }
+
+    LookAndFeel::~LookAndFeel() = default;
 
     void LookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
     {
