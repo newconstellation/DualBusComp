@@ -251,10 +251,15 @@ void DualBusProcessor::setStateInformation (const void* data, int sizeInBytes)
             // Future: migrate using tree["stateVersion"].
             apvts.replaceState (tree);
 
-            // Re-announce every value: quantised parameters (bools, choices) that did not change
-            // after rounding would otherwise leave the host showing a stale normalised value.
+            // Push every restored value back through the parameter. A bool or choice whose raw
+            // normalised value was off-grid (e.g. 0.53) but rounds to the restored value is not
+            // updated by replaceState, so it would keep reporting the stale raw value to the host.
             for (auto* param : getParameters())
-                param->sendValueChangedMessageToListeners (param->getValue());
+                if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (param))
+                {
+                    const float restored = apvts.getRawParameterValue (ranged->getParameterID())->load();
+                    ranged->setValueNotifyingHost (ranged->convertTo0to1 (restored));
+                }
         }
 }
 
