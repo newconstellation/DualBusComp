@@ -68,6 +68,7 @@ namespace dbc
     struct EngineMeters
     {
         MeterValue inPeak[2], outPeak[2];           // dBFS
+        MeterValue inRms[2], outRms[2];             // dBFS, 300 ms RMS (latest)
         MeterValue grA, grA1, grA2, grB, grAL, grAR;
         MeterValue aOut[2], bOut[2];                // each path's level after its fader, dBFS            // dB of reduction, positive
         MeterValue bDrive;                          // Path B added harmonics vs Path B signal, dB (drive + warmth)
@@ -133,6 +134,7 @@ namespace dbc
         float avgGrA = 0.0f, avgGrB = 0.0f, avgCoeff = 0.0f;
 
         ShortTermLoudness inLoud, outLoud;
+        double inMs[2] {}, outMs[2] {}, rmsCoeff = 0.0;   // running mean square for the RMS meters
     };
 
     Character toCharacterA (int index) noexcept;     // aChar choice -> Character

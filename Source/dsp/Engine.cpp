@@ -41,6 +41,7 @@ namespace dbc
         bypassDelay.setSize (2, 1 << 14, false, true, false);
 
         inLoud.prepare (baseRate);
+        rmsCoeff = std::exp (-1.0 / (0.3 * baseRate));
         outLoud.prepare (baseRate);
         bypassMix.prepare (baseRate, 15.0);
         inTrim.prepare (baseRate, 20.0);
@@ -64,6 +65,7 @@ namespace dbc
         avgGrA = avgGrB = 0.0f;
         makeupA.snap (0.0f); makeupB.snap (0.0f);
         inLoud.reset(); outLoud.reset();
+        for (int c = 0; c < 2; ++c) inMs[c] = outMs[c] = 0.0;
         bypassMix.snap (0.0f);
         inTrim.snap (1.0f);
     }
@@ -176,10 +178,14 @@ namespace dbc
         {
             pk[0] = std::max (pk[0], std::abs (inL[i]));
             pk[1] = std::max (pk[1], std::abs (inR[i]));
+            inMs[0] = (double) inL[i] * inL[i] + rmsCoeff * (inMs[0] - (double) inL[i] * inL[i]);
+            inMs[1] = (double) inR[i] * inR[i] + rmsCoeff * (inMs[1] - (double) inR[i] * inR[i]);
             inLoud.process (inL[i], hostCh > 1 ? inR[i] : 0.0f);
         }
         meters.inPeak[0].pushMax (gainToDb (pk[0]));
         meters.inPeak[1].pushMax (gainToDb (hostCh > 1 ? pk[1] : pk[0]));
+        meters.inRms[0].store (gainToDb ((float) std::sqrt (inMs[0])));
+        meters.inRms[1].store (gainToDb ((float) std::sqrt (hostCh > 1 ? inMs[1] : inMs[0])));
         meters.inLufs.store (inLoud.getLufs());
 
         // Store the raw input for bypass.
@@ -253,10 +259,14 @@ namespace dbc
         {
             pk[0] = std::max (pk[0], std::abs (oL[i]));
             pk[1] = std::max (pk[1], std::abs (oR[i]));
+            outMs[0] = (double) oL[i] * oL[i] + rmsCoeff * (outMs[0] - (double) oL[i] * oL[i]);
+            outMs[1] = (double) oR[i] * oR[i] + rmsCoeff * (outMs[1] - (double) oR[i] * oR[i]);
             outLoud.process (oL[i], hostCh > 1 ? oR[i] : 0.0f);
         }
         meters.outPeak[0].pushMax (gainToDb (pk[0]));
         meters.outPeak[1].pushMax (gainToDb (hostCh > 1 ? pk[1] : pk[0]));
+        meters.outRms[0].store (gainToDb ((float) std::sqrt (outMs[0])));
+        meters.outRms[1].store (gainToDb ((float) std::sqrt (hostCh > 1 ? outMs[1] : outMs[0])));
         meters.outLufs.store (outLoud.getLufs());
 
         for (int c = 0; c < hostCh; ++c)

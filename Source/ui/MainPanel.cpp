@@ -590,9 +590,9 @@ void MainPanel::refresh (float dt)
         ? "BODY " + juce::String (grA1, 1) + "   CATCH " + juce::String (grA2, 1)
         : juce::String();
 
-    inMeter.setLevels (m.inPeak[0].take(), m.inPeak[1].take(), dt);
+    inMeter.setLevels (m.inPeak[0].take(), m.inPeak[1].take(), m.inRms[0].load(), m.inRms[1].load(), dt);
     const float oL = m.outPeak[0].take(), oR = m.outPeak[1].take();
-    outMeter.setLevels (oL, oR, dt);
+    outMeter.setLevels (oL, oR, m.outRms[0].load(), m.outRms[1].load(), dt);
 
     // Readouts
     const float inL = m.inLufs.load(), outL = m.outLufs.load();
