@@ -291,7 +291,7 @@ namespace dbc
         const float ceiling = dbToGain (-0.3f);
 
         float pkA[2] = { 0.0f, 0.0f }, pkB[2] = { 0.0f, 0.0f };
-        float maxGrAL = 0.0f, maxGrAR = 0.0f, maxGrA = 0.0f, maxGrA1 = 0.0f, maxGrA2 = 0.0f, maxGrB = 0.0f, maxRes = 0.0f, maxClip = 0.0f;
+        float maxGrA = 0.0f, maxGrA1 = 0.0f, maxGrA2 = 0.0f, maxGrB = 0.0f, maxRes = 0.0f, maxClip = 0.0f;
         double satEnergy = 0.0, bEnergy = 0.0;   // for the Path B drive meter
 
         for (int i = 0; i < n; ++i)
@@ -343,8 +343,6 @@ namespace dbc
             }
 
             maxGrA = std::max (maxGrA, -std::min (grAL, grAR));
-            maxGrAL = std::max (maxGrAL, -grAL);
-            maxGrAR = std::max (maxGrAR, -grAR);
             maxGrA1 = std::max (maxGrA1, -std::min (a1L, a1R));
             maxGrA2 = std::max (maxGrA2, -std::min (a2L, a2R));
             maxGrB = std::max (maxGrB, -std::min (grBL, grBR));
@@ -444,8 +442,6 @@ namespace dbc
             meters.aOut[c].pushMax (gainToDb (pkA[c]));
             meters.bOut[c].pushMax (gainToDb (pkB[c]));
         }
-        meters.grAL.pushMax (maxGrAL);
-        meters.grAR.pushMax (maxGrAR);
         meters.grA1.pushMax (maxGrA1);
         meters.grA2.pushMax (maxGrA2);
         meters.grB.pushMax (maxGrB);

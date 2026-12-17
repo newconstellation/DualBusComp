@@ -234,6 +234,22 @@ namespace
         check (def > off && hot > def && max > hot, "drive meter rises with drive");
     }
 
+    // A UI frame with no new audio block must hold the last reading, not drop to zero.
+    void meterHoldTest()
+    {
+        std::printf ("Meter hold between audio blocks\n");
+        MeterValue v;
+        float last = 0.0f;
+        v.pushMax (6.0f);
+        const float first = v.takeOrHold (last);
+        const float again = v.takeOrHold (last);   // no push in between
+        v.pushMax (2.0f);
+        const float next = v.takeOrHold (last);
+        check (juce::exactlyEqual (first, 6.0f) && juce::exactlyEqual (again, 6.0f) && juce::exactlyEqual (next, 2.0f),
+               "held " + juce::String (again, 1) + " dB with no new block, then " + juce::String (next, 1));
+        check (juce::exactlyEqual (v.take (0.0f), 0.0f), "take() still returns the floor when stale");
+    }
+
     void stabilityTest()
     {
         std::printf ("Random settings, odd block sizes, sample rates\n");
@@ -298,6 +314,7 @@ int main()
     bypassTest();
     gainReductionTest();
     driveMeterTest();
+    meterHoldTest();
     stabilityTest();
     loudnessTest();
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL PASSED" : "FAILED", failures, failures == 1 ? "" : "s");

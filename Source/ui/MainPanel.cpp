@@ -565,33 +565,42 @@ void MainPanel::refresh (float dt)
 {
     auto& m = proc.meters();
 
-    const float grA = std::max (0.0f, m.grA.take (0.0f));
-    const float grB = std::max (0.0f, m.grB.take (0.0f));
-    const float grA1 = m.grA1.take (0.0f), grA2 = m.grA2.take (0.0f);
-    m.grAL.take (0.0f); m.grAR.take (0.0f);   // per-channel GR is not shown any more
+    // The UI timer can tick more often than the host delivers audio blocks (large buffers),
+    // so a frame with no new block holds the last reading instead of dropping to zero.
+    const float grA = std::max (0.0f, m.grA.takeOrHold (held.grA));
+    const float grB = std::max (0.0f, m.grB.takeOrHold (held.grB));
+    const float grA1 = m.grA1.takeOrHold (held.grA1), grA2 = m.grA2.takeOrHold (held.grA2);
     pathA.steel->setGr (param (ParamID::aOn) > 0.5f ? grA : 0.0f, dt);
     {
         // Tubes light while Path B's saturation (drive or warmth) is in the signal.
         const bool engaged = param (ParamID::bOn) > 0.5f && ! proc.phaseCheck.load() && proc.listen.load() == 0
                           && (param (ParamID::bDrive) > 0.05f || param (ParamID::bWarmth) > 0.5f);
         const float amount = juce::jlimit (0.0f, 1.0f, 0.45f + 0.45f * param (ParamID::bDrive) / 12.0f + 0.15f * param (ParamID::bWarmth) / 100.0f);
-        const float driveDb = engaged ? m.bDrive.take() : (m.bDrive.take(), -200.0f);
+        const float driveRaw = m.bDrive.takeOrHold (held.drive);
+        const float driveDb = engaged ? driveRaw : -200.0f;
         pathB.tube->update (grB, driveDb, engaged ? amount : 0.0f, dt);
     }
-    aFader.setMeters (m.aOut[0].take(), m.aOut[1].take(), param (ParamID::aOn) > 0.5f ? grA : 0.0f, dt);
-    bFader.setMeters (m.bOut[0].take(), m.bOut[1].take(), param (ParamID::bOn) > 0.5f ? grB : 0.0f, dt);
+    aFader.setMeters (m.aOut[0].takeOrHold (held.aOut[0]), m.aOut[1].takeOrHold (held.aOut[1]), param (ParamID::aOn) > 0.5f ? grA : 0.0f, dt);
+    bFader.setMeters (m.bOut[0].takeOrHold (held.bOut[0]), m.bOut[1].takeOrHold (held.bOut[1]), param (ParamID::bOn) > 0.5f ? grB : 0.0f, dt);
     firePhase += dt;
     for (auto& k : pathB.knobs)
         if (auto* fk = dynamic_cast<FireKnob*> (k.get())) { fk->setPhase (firePhase); fk->repaint(); }
     grGraph.setFrameRate (1.0f / std::max (dt, 0.001f));
-    grGraph.push (param (ParamID::aOn) > 0.5f ? grA : 0.0f, param (ParamID::bOn) > 0.5f ? grB : 0.0f);
+    {
+        // History display ballistics: instant attack, 50 ms release, so frame-to-frame
+        // timing jitter doesn't read as GR jumping around.
+        const float rel = 1.0f - std::exp (-dt / 0.05f);
+        auto ballistic = [rel] (float& shown, float target) { shown = target > shown ? target : shown + (target - shown) * rel; return shown; };
+        grGraph.push (ballistic (held.grShownA, param (ParamID::aOn) > 0.5f ? grA : 0.0f),
+                      ballistic (held.grShownB, param (ParamID::bOn) > 0.5f ? grB : 0.0f));
+    }
 
     pathA.steel->engraving = (int) param (ParamID::aMode) == 1
         ? "BODY " + juce::String (grA1, 1) + "   CATCH " + juce::String (grA2, 1)
         : juce::String();
 
-    inMeter.setLevels (m.inPeak[0].take(), m.inPeak[1].take(), m.inRms[0].load(), m.inRms[1].load(), dt);
-    const float oL = m.outPeak[0].take(), oR = m.outPeak[1].take();
+    inMeter.setLevels (m.inPeak[0].takeOrHold (held.inPk[0]), m.inPeak[1].takeOrHold (held.inPk[1]), m.inRms[0].load(), m.inRms[1].load(), dt);
+    const float oL = m.outPeak[0].takeOrHold (held.outPk[0]), oR = m.outPeak[1].takeOrHold (held.outPk[1]);
     outMeter.setLevels (oL, oR, m.outRms[0].load(), m.outRms[1].load(), dt);
 
     // Readouts
@@ -600,7 +609,7 @@ void MainPanel::refresh (float dt)
     if (proc.phaseCheck.load())
     {
         k0 = "NULL dBFS";
-        const float res = m.residual.take();
+        const float res = m.residual.takeOrHold (held.residual);
         v0 = res <= -140.0f ? juce::String ("<-140") : juce::String (res, 0);
     }
     else
