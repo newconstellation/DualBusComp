@@ -94,6 +94,13 @@ private:
     // Readouts
     juce::String readKey[3] { "VS BYPASS", "OUT LUFS", "PEAK" }, readVal[3];
     float peakHold = -100.0f, peakHoldAge = 0.0f, firePhase = 0.0f;
+    // Last values read from the engine meters, held on UI frames where no audio block arrived.
+    struct Held
+    {
+        float grA = 0, grB = 0, grA1 = 0, grA2 = 0, drive = -200, residual = -200;
+        float aOut[2] { -200, -200 }, bOut[2] { -200, -200 }, inPk[2] { -200, -200 }, outPk[2] { -200, -200 };
+        float grShownA = 0, grShownB = 0;   // GR history display after its release ballistics
+    } held;
     Graphite::BackgroundCache bg;
     void renderBackground (juce::Graphics&);
 

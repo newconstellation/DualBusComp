@@ -54,13 +54,27 @@ namespace dbc
     // Lock-free meter value: the audio thread pushes maxima, the UI takes and resets.
     struct MeterValue
     {
-        std::atomic<float> v { -200.0f };
+        // "stale" marks a value the UI has already read and the audio thread has not
+        // refreshed since (the UI timer can run faster than the host's audio blocks).
+        static constexpr float stale = -1.0e9f;
+        std::atomic<float> v { stale };
         void pushMax (float x) noexcept
         {
             float cur = v.load (std::memory_order_relaxed);
             while (x > cur && ! v.compare_exchange_weak (cur, x, std::memory_order_relaxed)) {}
         }
-        float take (float floor = -200.0f) noexcept { return v.exchange (floor, std::memory_order_relaxed); }
+        float take (float floor = -200.0f) noexcept
+        {
+            const float x = v.exchange (stale, std::memory_order_relaxed);
+            return x > stale * 0.5f ? x : floor;
+        }
+        // Latest value, or `last` again when no audio block has arrived since the previous read.
+        float takeOrHold (float& last) noexcept
+        {
+            const float x = v.exchange (stale, std::memory_order_relaxed);
+            if (x > stale * 0.5f) last = x;
+            return last;
+        }
         void store (float x) noexcept { v.store (x, std::memory_order_relaxed); }
         float load() const noexcept { return v.load (std::memory_order_relaxed); }
     };
@@ -69,7 +83,7 @@ namespace dbc
     {
         MeterValue inPeak[2], outPeak[2];           // dBFS
         MeterValue inRms[2], outRms[2];             // dBFS, 300 ms RMS (latest)
-        MeterValue grA, grA1, grA2, grB, grAL, grAR;
+        MeterValue grA, grA1, grA2, grB;
         MeterValue aOut[2], bOut[2];                // each path's level after its fader, dBFS            // dB of reduction, positive
         MeterValue bDrive;                          // Path B added harmonics vs Path B signal, dB (drive + warmth)
         MeterValue residual;                        // dBFS, phase check only
