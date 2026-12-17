@@ -68,7 +68,8 @@ namespace dbc
     struct EngineMeters
     {
         MeterValue inPeak[2], outPeak[2];           // dBFS
-        MeterValue grA, grA1, grA2, grB;            // dB of reduction, positive
+        MeterValue grA, grA1, grA2, grB, grAL, grAR;
+        MeterValue aOut[2], bOut[2];                // each path's level after its fader, dBFS            // dB of reduction, positive
         MeterValue residual;                        // dBFS, phase check only
         MeterValue inLufs, outLufs;                 // latest LUFS-S
         MeterValue makeupA, makeupB;                // current auto-gain makeup, dB

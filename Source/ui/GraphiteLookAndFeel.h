@@ -26,7 +26,7 @@ namespace Graphite
         inline const juce::Colour wellEdge  { 0xff2b2e32 };
     }
 
-    enum class Weight { medium, semibold, bold, display };
+    enum class Weight { medium, semibold, bold, display, serif };
     juce::Font font (float height, Weight w = Weight::medium, float tracking = 0.0f);
 
     // Shared drawing helpers so every widget matches the mockup.

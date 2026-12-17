@@ -8,7 +8,7 @@ namespace Graphite
     // plugin library unloads (which can crash in FreeType after JUCE has shut down).
     struct Faces
     {
-        juce::Typeface::Ptr medium, semibold, bold, display;
+        juce::Typeface::Ptr medium, semibold, bold, display, serif;
         static inline std::atomic<Faces*> current { nullptr };
 
         Faces()
@@ -18,6 +18,7 @@ namespace Graphite
             semibold = juce::Typeface::createSystemTypefaceFor (BarlowSemiBold_ttf, BarlowSemiBold_ttfSize);
             bold     = juce::Typeface::createSystemTypefaceFor (BarlowBold_ttf, BarlowBold_ttfSize);
             display  = juce::Typeface::createSystemTypefaceFor (MichromaRegular_ttf, MichromaRegular_ttfSize);
+            serif    = juce::Typeface::createSystemTypefaceFor (EBGaramond_ttf, EBGaramond_ttfSize);
             current = this;
         }
 
@@ -29,7 +30,7 @@ namespace Graphite
         auto* f = Faces::current.load();
         if (f == nullptr)
             return juce::Font (juce::FontOptions (height * 1.2f).withKerningFactor (tracking));
-        auto face = w == Weight::semibold ? f->semibold : w == Weight::bold ? f->bold : w == Weight::display ? f->display : f->medium;
+        auto face = w == Weight::semibold ? f->semibold : w == Weight::bold ? f->bold : w == Weight::display ? f->display : w == Weight::serif ? f->serif : f->medium;
         // CSS px sizes in the mockup are em sizes; JUCE heights are ascent + descent (~1.2 em for Barlow).
         return juce::Font (juce::FontOptions (face).withHeight (height * 1.2f).withKerningFactor (tracking));
     }

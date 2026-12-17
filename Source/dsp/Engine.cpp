@@ -280,7 +280,8 @@ namespace dbc
         const float warmthK = cal * (1.0f + 5.0f * s.bWarmth);
         const float ceiling = dbToGain (-0.3f);
 
-        float maxGrA = 0.0f, maxGrA1 = 0.0f, maxGrA2 = 0.0f, maxGrB = 0.0f, maxRes = 0.0f, maxClip = 0.0f;
+        float pkA[2] = { 0.0f, 0.0f }, pkB[2] = { 0.0f, 0.0f };
+        float maxGrAL = 0.0f, maxGrAR = 0.0f, maxGrA = 0.0f, maxGrA1 = 0.0f, maxGrA2 = 0.0f, maxGrB = 0.0f, maxRes = 0.0f, maxClip = 0.0f;
 
         for (int i = 0; i < n; ++i)
         {
@@ -331,6 +332,8 @@ namespace dbc
             }
 
             maxGrA = std::max (maxGrA, -std::min (grAL, grAR));
+            maxGrAL = std::max (maxGrAL, -grAL);
+            maxGrAR = std::max (maxGrAR, -grAR);
             maxGrA1 = std::max (maxGrA1, -std::min (a1L, a1R));
             maxGrA2 = std::max (maxGrA2, -std::min (a2L, a2R));
             maxGrB = std::max (maxGrB, -std::min (grBL, grBR));
@@ -401,6 +404,8 @@ namespace dbc
             }
             else
             {
+                pkA[0] = std::max (pkA[0], std::abs (ga * yAL)); pkA[1] = std::max (pkA[1], std::abs (ga * yAR));
+                pkB[0] = std::max (pkB[0], std::abs (gb * yBL)); pkB[1] = std::max (pkB[1], std::abs (gb * yBR));
                 const float ot = outTrim.next (tOut);
                 oL = (gd * xL + ga * yAL + gb * yBL) * ot;
                 oR = (gd * xR + ga * yAR + gb * yBR) * ot;
@@ -417,6 +422,13 @@ namespace dbc
         }
 
         meters.grA.pushMax (maxGrA);
+        for (int c = 0; c < 2; ++c)
+        {
+            meters.aOut[c].pushMax (gainToDb (pkA[c]));
+            meters.bOut[c].pushMax (gainToDb (pkB[c]));
+        }
+        meters.grAL.pushMax (maxGrAL);
+        meters.grAR.pushMax (maxGrAR);
         meters.grA1.pushMax (maxGrA1);
         meters.grA2.pushMax (maxGrA2);
         meters.grB.pushMax (maxGrB);

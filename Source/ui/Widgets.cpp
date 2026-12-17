@@ -102,17 +102,23 @@ namespace Graphite
         g.setColour (juce::Colour (0xfff3f5f7).withMultipliedAlpha (alpha));
         g.drawLine ({ polar (c, 7.0f, d), polar (c, 21.0f, d) }, 3.2f);
 
+        drawTexts (g, alpha, 74.0f);
+    }
+
+    void Knob::drawTexts (juce::Graphics& g, float alpha, float minMaxY)
+    {
+        const float cx = getWidth() * 0.5f;
         g.setColour (juce::Colour (0xffc3c8cd).withMultipliedAlpha (alpha));
         g.setFont (font (11.5f));
-        g.drawText (minusSign (minText), juce::Rectangle<float> (c.x - 70, 74, 60, 14), juce::Justification::centred);
-        g.drawText (minusSign (maxText), juce::Rectangle<float> (c.x + 10, 74, 60, 14), juce::Justification::centred);
+        g.drawText (minusSign (minText), juce::Rectangle<float> (cx - 70, minMaxY, 60, 14), juce::Justification::centred);
+        g.drawText (minusSign (maxText), juce::Rectangle<float> (cx + 10, minMaxY, 60, 14), juce::Justification::centred);
 
         g.setColour (juce::Colour (0xffe1e4e7).withMultipliedAlpha (alpha));
         g.setFont (font (15.0f, Weight::medium, 0.02f));
         g.drawText (label, juce::Rectangle<float> (0, 88, (float) getWidth(), 18), juce::Justification::centred);
 
         const auto text = valueOverride ? valueOverride() : getTextFromValue (getValue());
-        g.setColour (col);
+        g.setColour (colour.withMultipliedAlpha (alpha));
         g.setFont (font (15.5f));
         g.drawText (minusSign (text), juce::Rectangle<float> (0, 108, (float) getWidth(), 19), juce::Justification::centred);
     }
@@ -555,7 +561,8 @@ namespace Graphite
         g.drawLine (52, 48.5f, 113, 48.5f, 1.0f);
         g.drawLine (357, 48.5f, 418, 48.5f, 1.0f);
 
-        auto Y = [] (float db) { return 70.0f + db * 11.8f; };   // db = reduction, positive
+        const float bottom = (float) getHeight() - 52.0f, k = (bottom - 70.0f) / 20.0f;
+        auto Y = [=] (float db) { return 70.0f + db * k; };   // db = reduction, positive
         auto X = [] (float t) { return 78.0f + t * 124.7f; };
 
         g.setFont (font (12.0f));
@@ -574,14 +581,14 @@ namespace Graphite
         {
             const float x = X ((float) i * 0.5f);
             g.setColour (juce::Colour (0xff8a9096));
-            g.drawLine (x, 306, x, 312, 1.0f);
+            g.drawLine (x, bottom, x, bottom + 6, 1.0f);
             g.setColour (Col::textMid);
-            g.drawText (juce::String (3.0f - (float) i * 0.5f, 1) + " s", juce::Rectangle<float> (x - 24, 318, 48, 14), juce::Justification::centred);
+            g.drawText (juce::String (3.0f - (float) i * 0.5f, 1) + " s", juce::Rectangle<float> (x - 24, bottom + 12, 48, 14), juce::Justification::centred);
         }
-        g.drawText ("dB", juce::Rectangle<float> (14, 192, 30, 14), juce::Justification::centredLeft);
+        g.drawText ("dB", juce::Rectangle<float> (14, (70.0f + bottom) * 0.5f - 7.0f, 30, 14), juce::Justification::centredLeft);
         {
             juce::Path axis;
-            axis.startNewSubPath (78, 70); axis.lineTo (78, 306); axis.lineTo (452, 306);
+            axis.startNewSubPath (78, 70); axis.lineTo (78, bottom); axis.lineTo (452, bottom);
             g.setColour (juce::Colour (0xff8a9096));
             g.strokePath (axis, juce::PathStrokeType (1.0f));
         }
@@ -601,7 +608,7 @@ namespace Graphite
             return p;
         };
         g.saveState();
-        g.reduceClipRegion (juce::Rectangle<int> (78, 60, 376, 250));
+        g.reduceClipRegion (juce::Rectangle<int> (78, 60, 376, (int) bottom - 56));
         if (n > 1)
         {
             if (showB) drawGlowLine (g, build (histB), Col::bLine, Col::bGlow);
@@ -611,11 +618,11 @@ namespace Graphite
 
         g.setFont (font (11.5f));
         g.setColour (Col::aLine);
-        g.fillRect (324.0f, 261.0f, 23.0f, 2.4f);
+        g.fillRect (324.0f, bottom - 45.0f, 23.0f, 2.4f);
         g.setColour (Col::bLine);
-        g.fillRect (324.0f, 280.0f, 23.0f, 2.4f);
+        g.fillRect (324.0f, bottom - 26.0f, 23.0f, 2.4f);
         g.setColour (juce::Colour (0xffdfe3e7));
-        g.drawText ("A GLUE", juce::Rectangle<float> (357, 255, 90, 14), juce::Justification::centredLeft);
-        g.drawText ("B CHARACTER", juce::Rectangle<float> (357, 274, 90, 14), juce::Justification::centredLeft);
+        g.drawText ("A GLUE", juce::Rectangle<float> (357, bottom - 51.0f, 90, 14), juce::Justification::centredLeft);
+        g.drawText ("B CHARACTER", juce::Rectangle<float> (357, bottom - 32.0f, 90, 14), juce::Justification::centredLeft);
     }
 }

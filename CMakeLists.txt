@@ -54,7 +54,8 @@ juce_add_binary_data(DualBusFonts
         Resources/fonts/Barlow-Medium.ttf
         Resources/fonts/Barlow-SemiBold.ttf
         Resources/fonts/Barlow-Bold.ttf
-        Resources/fonts/Michroma-Regular.ttf)
+        Resources/fonts/Michroma-Regular.ttf
+        Resources/fonts/EBGaramond.ttf)
 
 set(DBC_DSP_SOURCES
     Source/dsp/Engine.cpp
@@ -70,7 +71,8 @@ target_sources(DualBus PRIVATE
     Source/ui/GraphiteLookAndFeel.cpp
     Source/ui/Widgets.cpp
     Source/ui/MainPanel.cpp
-    Source/ui/AdvancedDrawer.cpp)
+    Source/ui/AdvancedDrawer.cpp
+    Source/ui/Hardware.cpp)
 
 target_include_directories(DualBus PRIVATE Source)
 

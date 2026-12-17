@@ -32,7 +32,7 @@ private:
     float uiScale = 1.0f;
     double lastTick = 0.0;
 
-    static constexpr int baseW = 1280, mainH = 800, drawerH = 448;
+    static constexpr int baseW = 1280, mainH = 880, drawerH = 448;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DualBusEditor)
 };

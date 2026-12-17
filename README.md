@@ -4,7 +4,9 @@ A dual-path bus compressor: a clean glue compressor (Path A), a character parall
 
 ![Main page](docs/screenshots/main.png)
 
-This is **phase 1 (MVP)** of the feature spec. The look is the Graphite MK II design.
+This is **phase 1 (MVP)** of the feature spec. The look is the Graphite MK II design with hardware-style parts: twin steel VU meters and blue LED-ring knobs on Path A, a tube VU gain-reduction meter (the tubes glow when saturation is engaged) and fire-ring knobs on Path B, steel fader modules with a stereo level ladder on the left and gain reduction on the right, all on brushed graphite.
+
+![Advanced drawer open](docs/screenshots/drawer.png)
 
 ## What's in phase 1
 
@@ -81,4 +83,4 @@ tests/
   Snapshot.cpp        renders the editor to PNG (-DDBC_BUILD_SNAPSHOT=ON)
 ```
 
-Fonts: Barlow and Michroma (SIL Open Font License, see `Resources/fonts/`).
+Fonts: Barlow, Michroma and EB Garamond (SIL Open Font License, see `Resources/fonts/`).
