@@ -478,59 +478,151 @@ namespace Graphite
     }
 
     //==============================================================================
-    LedMeter::LedMeter (juce::String n, int cx, int sx) : name (std::move (n)), colX (cx), scaleX (sx) {}
+    GlowMeter::GlowMeter (juce::String n) : name (std::move (n)) { setOpaque (false); }
 
-    void LedMeter::setLevels (float lDb, float rDb, float dt)
+    float GlowMeter::frac (float db)
     {
-        const float fall = 26.0f * dt;   // dB per frame
-        const float before[2] = { level[0], level[1] };
-        level[0] = std::max (lDb, level[0] - fall);
-        level[1] = std::max (rDb, level[1] - fall);
-        if (std::abs (level[0] - before[0]) > 0.05f || std::abs (level[1] - before[1]) > 0.05f) repaint();
+        static const float t[][2] = { { -60, 0 }, { -42, .18f }, { -30, .34f }, { -24, .45f }, { -18, .58f }, { -12, .72f }, { -6, .86f }, { 0, 1 } };
+        if (db <= -60.0f) return 0.0f;
+        if (db >= 0.0f) return 1.0f;
+        for (int i = 1; i < 8; ++i)
+            if (db <= t[i][0])
+                return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (db - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+        return 1.0f;
     }
 
-    void LedMeter::paint (juce::Graphics& g)
+    void GlowMeter::setLevels (float pL, float pR, float rL, float rR, float dt)
+    {
+        const float p[2] = { pL, pR }, r[2] = { rL, rR };
+        bool changed = false;
+        for (int c = 0; c < 2; ++c)
+        {
+            const float p0 = peak[c], r0 = rms[c], h0 = hold[c];
+            peak[c] = std::max (p[c], peak[c] - 26.0f * dt);
+            rms[c] = r[c] > rms[c] ? r[c] : rms[c] + (r[c] - rms[c]) * (1.0f - std::exp (-dt / 0.15f));
+            // Peak hold: 2 s, then falls.
+            holdAge[c] += dt;
+            if (p[c] >= hold[c]) { hold[c] = p[c]; holdAge[c] = 0.0f; }
+            else if (holdAge[c] > 2.0f) hold[c] = std::max (p[c], hold[c] - 20.0f * dt);
+            changed = changed || std::abs (peak[c] - p0) > 0.05f || std::abs (rms[c] - r0) > 0.05f || std::abs (hold[c] - h0) > 0.05f;
+        }
+        if (changed) repaint();
+    }
+
+    void GlowMeter::paint (juce::Graphics& g)
     {
         auto r = getLocalBounds().toFloat();
         fillWell (g, r);
-        g.setColour (Col::textHi);
-        g.setFont (font (16.0f, Weight::medium, 0.06f));
-        g.drawText (name, r.withY (7).withHeight (20), juce::Justification::centred);
-        g.setFont (font (15.0f));
-        g.drawText ("L", juce::Rectangle<float> ((float) colX + 9, 28, 14, 18), juce::Justification::centredLeft);
-        g.drawText ("R", juce::Rectangle<float> ((float) colX + 33, 28, 14, 18), juce::Justification::centredRight);
 
-        g.setColour (juce::Colour (0xffc9ced3));
-        g.setFont (font (12.0f));
-        for (int i = 0; i <= 10; ++i)
+        g.setColour (Col::textHi);
+        g.setFont (font (14.0f, Weight::medium, 0.2f));
+        g.drawText (name, r.withY (6).withHeight (18), juce::Justification::centred);
+
+        constexpr float barTop = 42.0f, barH = 132.0f, barW = 21.0f;
+        const float barX[2] = { 12.0f, r.getWidth() - 12.0f - barW };
+        auto yOf = [&] (float db) { return barTop + barH * (1.0f - frac (db)); };
+
+        // Centre scale
+        g.setFont (font (10.5f));
+        for (float db : { 0.0f, -6.0f, -12.0f, -18.0f, -24.0f, -30.0f, -42.0f, -60.0f })
         {
-            const float y = 49.0f + (float) i * 16.6f;
-            g.drawText (minusSign (i ? juce::String (-6 * i) : juce::String ("0")) + juce::String::fromUTF8 (" \xe2\x80\x93"),
-                        juce::Rectangle<float> ((float) scaleX, y - 1, 38, 12), juce::Justification::centredRight);
+            const float y = yOf (db);
+            g.setColour (juce::Colour (0xff5d636a));
+            g.drawLine (barX[0] + barW + 5, y, barX[0] + barW + 9, y, 1.0f);
+            g.drawLine (barX[1] - 9, y, barX[1] - 5, y, 1.0f);
+            g.setColour (juce::Colour (0xffb9bfc5));
+            g.drawText (minusSign (juce::String ((int) db)), juce::Rectangle<float> (r.getCentreX() - 16, y - 6, 32, 12), juce::Justification::centred);
         }
+
+        // Colour along the bar, fixed to the dB scale.
+        auto barGradient = [&] (float x, float alpha)
+        {
+            juce::ColourGradient grad (juce::Colour (0xff16d43a).withAlpha (alpha), x, barTop + barH, juce::Colour (0xffff3b30).withAlpha (alpha), x, barTop, false);
+            grad.addColour (frac (-30.0f), juce::Colour (0xff3ad92a).withAlpha (alpha));
+            grad.addColour (frac (-18.0f), juce::Colour (0xff9be21c).withAlpha (alpha));
+            grad.addColour (frac (-12.0f), juce::Colour (0xffe6e81e).withAlpha (alpha));
+            grad.addColour (frac (-6.0f), juce::Colour (0xffffb020).withAlpha (alpha));
+            grad.addColour (frac (-3.0f), juce::Colour (0xffff6a24).withAlpha (alpha));
+            return grad;
+        };
 
         for (int c = 0; c < 2; ++c)
         {
-            const juce::Rectangle<float> col ((float) colX + 1.5f + (float) c * 33.0f, 48.0f, 25.0f, 172.0f);
-            g.setColour (juce::Colour (0xff070708));
-            g.fillRect (col);
-            g.setColour (juce::Colour (0xff2a2d31));
-            g.drawRect (col, 1.0f);
-            const float segH = (172.0f - 4.0f - 21.0f * 2.0f) / 22.0f;
-            for (int i = 0; i < 22; ++i)
+            const juce::Rectangle<float> bar (barX[c], barTop, barW, barH);
+            g.setColour (Col::textDim);
+            g.setFont (font (12.0f, Weight::semibold));
+            g.drawText (c == 0 ? "L" : "R", bar.withY (barTop - 16).withHeight (14), juce::Justification::centred);
+
+            // Recessed slot
+            g.setColour (juce::Colour (0xff050506));
+            g.fillRoundedRectangle (bar.expanded (3.0f), 4.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.08f));
+            g.drawRoundedRectangle (bar.expanded (3.5f), 4.5f, 0.8f);
+
+            // Unlit track: a dark trace of the colours.
+            g.setGradientFill (barGradient (bar.getX(), 0.10f));
+            g.fillRect (bar);
+
+            // Faint fill up to the current peak, bright fill up to RMS.
+            const float yPk = yOf (peak[c]), yRms = yOf (rms[c]);
+            if (yPk < bar.getBottom())
             {
-                const float threshold = -60.0f * (float) i / 21.5f;
-                const bool on = level[c] >= threshold;
-                const juce::Colour lit = i < 3 ? juce::Colour (0xffff8a1e) : i < 7 ? juce::Colour (0xffffd43a) : juce::Colour (0xff41e068);
-                const juce::Colour off = i < 3 ? juce::Colour (0xff4a2a10) : i < 7 ? juce::Colour (0xff463b12) : juce::Colour (0xff123a1c);
-                auto seg = juce::Rectangle<float> (col.getX() + 3.0f, col.getY() + 3.0f + (float) i * (segH + 2.0f), col.getWidth() - 6.0f, segH);
-                if (on)
-                {
-                    g.setColour (lit.withAlpha (0.35f));
-                    g.fillRoundedRectangle (seg.expanded (1.5f), 1.5f);
-                }
-                g.setColour (on ? lit : off);
-                g.fillRoundedRectangle (seg, 1.0f);
+                g.setGradientFill (barGradient (bar.getX(), 0.28f));
+                g.fillRect (bar.withTop (yPk));
+            }
+            if (yRms < bar.getBottom())
+            {
+                const auto lit = bar.withTop (yRms);
+                g.saveState();
+                g.setGradientFill (barGradient (bar.getX(), 0.22f));
+                g.fillRoundedRectangle (lit.expanded (3.0f, 1.0f), 3.0f);   // glow
+                g.restoreState();
+                g.setGradientFill (barGradient (bar.getX(), 1.0f));
+                g.fillRect (lit);
+                // Soft highlight down the middle of the bar.
+                juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.0f), lit.getX(), 0, juce::Colours::white.withAlpha (0.0f), lit.getRight(), 0, false);
+                sheen.addColour (0.45, juce::Colours::white.withAlpha (0.16f));
+                g.setGradientFill (sheen);
+                g.fillRect (lit);
+                // Bright cap on the RMS level.
+                g.setColour (juce::Colours::white.withAlpha (0.25f));
+                g.fillRect (lit.getX(), yRms - 1.5f, lit.getWidth(), 3.0f);
+                g.setColour (juce::Colour (0xfff6ff7a));
+                g.fillRect (lit.getX(), yRms - 0.75f, lit.getWidth(), 1.5f);
+            }
+
+            // Peak hold line
+            if (hold[c] > -60.0f)
+            {
+                const float y = yOf (hold[c]);
+                g.setColour (juce::Colour (0xffff3b3b).withAlpha (0.35f));
+                g.fillRect (bar.getX(), y - 1.8f, bar.getWidth(), 3.6f);
+                g.setColour (juce::Colour (0xffff4d4d));
+                g.fillRect (bar.getX(), y - 0.8f, bar.getWidth(), 1.6f);
+            }
+        }
+
+        // PEAK / RMS readouts
+        const juce::Rectangle<float> box (8, 186, r.getWidth() - 16, 38);
+        g.setColour (juce::Colour (0xff0c0d0f));
+        g.fillRoundedRectangle (box, 5.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.09f));
+        g.drawRoundedRectangle (box, 5.0f, 0.8f);
+        g.drawLine (box.getX() + 4, box.getCentreY(), box.getRight() - 4, box.getCentreY(), 0.7f);
+        auto fmt = [] (float db) { return db <= -60.0f ? juce::String::fromUTF8 ("\xe2\x88\x92\xe2\x88\x9e") : minusSign ((db > 0.0f ? "+" : "") + juce::String (db, 1)); };
+        const float rowH = box.getHeight() * 0.5f;
+        for (int row = 0; row < 2; ++row)
+        {
+            const float y = box.getY() + (float) row * rowH;
+            g.setColour (Col::textDim);
+            g.setFont (font (9.5f, Weight::medium, 0.1f));
+            g.drawText (row == 0 ? "PK" : "RMS", juce::Rectangle<float> (box.getX() + 5, y, 26, rowH), juce::Justification::centredLeft);
+            g.setColour (row == 0 ? juce::Colour (0xffff6b5e) : juce::Colour (0xff8ee04a));
+            g.setFont (font (12.5f, Weight::semibold));
+            for (int c = 0; c < 2; ++c)
+            {
+                const float v = row == 0 ? hold[c] : rms[c];
+                g.drawText (fmt (v), juce::Rectangle<float> (box.getX() + 26 + (float) c * 46, y, 42, rowH), juce::Justification::centredRight);
             }
         }
     }

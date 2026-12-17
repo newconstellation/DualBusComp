@@ -127,18 +127,20 @@ namespace Graphite
     };
 
     //==============================================================================
-    // LED ladder meter for input / output.
-    class LedMeter : public juce::Component
+    // Input / output meter: glowing gradient bars (fill = RMS, faint fill = peak),
+    // a red peak-hold line, a centre dB scale and PEAK / RMS readouts. 134 x 231.
+    class GlowMeter : public juce::Component
     {
     public:
-        LedMeter (juce::String name, int columnX, int scaleX);
+        explicit GlowMeter (juce::String name);
         void paint (juce::Graphics&) override;
-        void setLevels (float lDb, float rDb, float dtSeconds);
+        void setLevels (float peakL, float peakR, float rmsL, float rmsR, float dtSeconds);
+        static float frac (float db);   // 0 at -60 dB, 1 at 0 dB
 
     private:
         juce::String name;
-        int colX, scaleX;
-        float level[2] { -100.0f, -100.0f };
+        float peak[2] { -100.0f, -100.0f }, rms[2] { -100.0f, -100.0f };
+        float hold[2] { -100.0f, -100.0f }, holdAge[2] { 0.0f, 0.0f };
     };
 
     //==============================================================================

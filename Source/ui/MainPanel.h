@@ -79,7 +79,7 @@ private:
     std::unique_ptr<SliderAtt> scaleAtt, amountAtt;
 
     // Levels
-    Graphite::LedMeter inMeter { "INPUT", 60, 18 }, outMeter { "OUTPUT", 60, 18 };
+    Graphite::GlowMeter inMeter { "INPUT" }, outMeter { "OUTPUT" };
     Graphite::Fader inFader { "INPUT", 0, Graphite::Col::textHi };
     Graphite::Fader dryFader { "DRY", 0, Graphite::Col::textHi };
     Graphite::FaderModule aFader { "PATH  A", Graphite::Col::a };
