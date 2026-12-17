@@ -181,29 +181,27 @@ namespace Graphite
     namespace SteelGeom
     {
         const juce::Rectangle<float> plate (14, 3, 352, 200);
-        constexpr float winW = 154, winH = 146, winY = 27;
-        inline juce::Rectangle<float> window (int i) { return { 30.0f + (float) i * (winW + 12.0f), winY, winW, winH }; }
-        inline juce::Rectangle<float> face (int i) { return window (i).reduced (5.0f); }
-        inline juce::Point<float> pivot (int i) { auto f = face (i); return { f.getCentreX(), f.getY() + 112.0f }; }
-        constexpr float R = 72.0f, span = 46.0f;
+        const juce::Rectangle<float> window (64, 22, 252, 154);
+        inline juce::Rectangle<float> face() { return window.reduced (5.0f); }
+        inline juce::Point<float> pivot() { auto f = face(); return { f.getCentreX(), f.getY() + 134.0f }; }
+        constexpr float R = 100.0f, span = 46.0f;
         inline float angleOf (float db) { return -span + 2.0f * span * vuFrac (db); }
     }
 
-    SteelVuPair::SteelVuPair() { setOpaque (false); }
+    SteelVu::SteelVu() { setOpaque (false); }
 
-    void SteelVuPair::setGr (float grL, float grR, float dt)
+    void SteelVu::setGr (float grDb, float dt)
     {
-        const float before[2] = { needle[0], needle[1] };
-        needle[0] = vuStep (needle[0], -juce::jlimit (0.0f, 24.0f, grL), dt);
-        needle[1] = vuStep (needle[1], -juce::jlimit (0.0f, 24.0f, grR), dt);
-        if (std::abs (needle[0] - before[0]) > 0.004f || std::abs (needle[1] - before[1]) > 0.004f || engraving != lastEngraving)
+        const float before = needle;
+        needle = vuStep (needle, -juce::jlimit (0.0f, 24.0f, grDb), dt);
+        if (std::abs (needle - before) > 0.004f || engraving != lastEngraving)
         {
             lastEngraving = engraving;
             repaint();
         }
     }
 
-    void SteelVuPair::renderBackground (juce::Graphics& g)
+    void SteelVu::renderBackground (juce::Graphics& g)
     {
         using namespace SteelGeom;
         // Plate with dark edge and brushed face.
@@ -219,9 +217,8 @@ namespace Graphite
                         juce::Point<float> (plate.getX() + 12, plate.getBottom() - 12), juce::Point<float> (plate.getRight() - 12, plate.getBottom() - 12) })
             screw (g, p, 5.0f, false, true, 35.0f);
 
-        for (int i = 0; i < 2; ++i)
         {
-            const auto w = window (i), f = face (i);
+            const auto w = window, f = face();
             // Recessed bezel
             g.setColour (juce::Colours::white.withAlpha (0.25f));
             g.drawRoundedRectangle (w.expanded (1.5f).translated (0, 1), 11.0f, 1.0f);
@@ -234,12 +231,12 @@ namespace Graphite
             g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff7e2b6), f.getCentreX(), f.getY() + 30, juce::Colour (0xffd9b97f), f.getX(), f.getBottom(), true));
             g.fillRoundedRectangle (f, 7.0f);
             g.setGradientFill (juce::ColourGradient (juce::Colour (0xccffd27a), f.getCentreX(), f.getY(), juce::Colour (0x00ffd27a), f.getCentreX(), f.getY() + 26, false));
-            g.fillRoundedRectangle (f.withHeight (30), 7.0f);
+            g.fillRoundedRectangle (f.withHeight (34), 7.0f);
             g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), f.getCentreX(), f.getCentreY(), juce::Colours::black.withAlpha (0.25f), f.getX(), f.getY(), true));
             g.fillRoundedRectangle (f, 7.0f);
 
             // Scale
-            const auto c = pivot (i);
+            const auto c = pivot();
             const auto ink = juce::Colour (0xff201812);
             juce::Path arc;
             arc.addCentredArc (c.x, c.y, R, R, 0.0f, angleOf (-20) * degToRad, angleOf (3) * degToRad, true);
@@ -260,38 +257,36 @@ namespace Graphite
                 g.setColour (db > 0.0f ? juce::Colour (0xffa0231a) : ink);
                 g.drawLine ({ polar (c, R, angleOf (db)), polar (c, R - len, angleOf (db)) }, major ? 1.2f : 0.8f);
             }
-            g.setFont (font (9.5f, Weight::medium));
-            // The smaller steel faces only have room for a subset of the numbers.
-            for (float v : { -20.0f, -10.0f, -7.0f, -5.0f, -3.0f, -1.0f, 0.0f, 3.0f })
+            g.setFont (font (10.5f, Weight::medium));
+            for (float v : { -20.0f, -10.0f, -7.0f, -5.0f, -3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 3.0f })
             {
-                const auto p = polar (c, R + 9.0f, angleOf (v));
+                const auto p = polar (c, R + 10.0f, angleOf (v));
                 g.setColour (v > 0 ? juce::Colour (0xffa0231a) : ink);
-                g.drawText (vuText (v), juce::Rectangle<float> (24, 12).withCentre (p), juce::Justification::centred);
+                g.drawText (vuText (v), juce::Rectangle<float> (26, 13).withCentre (p), juce::Justification::centred);
             }
             g.setColour (ink);
-            g.setFont (font (17.0f, Weight::serif));
-            g.drawText ("VU", juce::Rectangle<float> (60, 20).withCentre ({ c.x, f.getY() + 68.0f }), juce::Justification::centred);
-            g.setFont (font (15.0f, Weight::serif));
-            g.drawText (i == 0 ? "L" : "R", juce::Rectangle<float> (f.getX() + 10, f.getY() + 90, 20, 18), juce::Justification::centred);
+            g.setFont (font (20.0f, Weight::serif));
+            g.drawText ("VU", juce::Rectangle<float> (60, 22).withCentre ({ c.x, f.getY() + 78.0f }), juce::Justification::centred);
+            g.setFont (font (11.0f, Weight::serif, 0.25f));
+            g.drawText ("GAIN REDUCTION", juce::Rectangle<float> (140, 14).withCentre ({ c.x, f.getY() + 98.0f }), juce::Justification::centred);
         }
     }
 
-    void SteelVuPair::paint (juce::Graphics& g)
+    void SteelVu::paint (juce::Graphics& g)
     {
         using namespace SteelGeom;
         bg.draw (g, getLocalBounds(), [this] (juce::Graphics& ig) { renderBackground (ig); });
 
-        for (int i = 0; i < 2; ++i)
         {
-            const auto f = face (i);
-            const auto c = pivot (i);
+            const auto f = face();
+            const auto c = pivot();
             g.saveState();
             juce::Path clip;
             clip.addRoundedRectangle (f, 7.0f);
             g.reduceClipRegion (clip);
 
             // Needle with a soft shadow.
-            const float a = angleOf (needle[i]);
+            const float a = angleOf (needle);
             g.setColour (juce::Colours::black.withAlpha (0.18f));
             g.drawLine ({ c.translated (2, 2), polar (c, R + 3.0f, a).translated (2, 2) }, 1.6f);
             g.setColour (juce::Colour (0xff15110d));
@@ -309,24 +304,23 @@ namespace Graphite
             // Steel chin across the bottom of the window.
             juce::Path chin;
             chin.startNewSubPath (f.getX(), f.getBottom());
-            chin.lineTo (f.getX(), f.getY() + 124.0f);
-            chin.quadraticTo (c.x, f.getY() + 108.0f, f.getRight(), f.getY() + 124.0f);
+            chin.lineTo (f.getX(), f.getY() + 132.0f);
+            chin.quadraticTo (c.x, f.getY() + 116.0f, f.getRight(), f.getY() + 132.0f);
             chin.lineTo (f.getRight(), f.getBottom());
             chin.closeSubPath();
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff8d9296), 0, f.getY() + 112, juce::Colour (0xff3c3f42), 0, f.getBottom(), false));
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff8d9296), 0, f.getY() + 120, juce::Colour (0xff3c3f42), 0, f.getBottom(), false));
             g.fillPath (chin);
             g.setColour (juce::Colours::white.withAlpha (0.45f));
             juce::Path edge;
-            edge.startNewSubPath (f.getX(), f.getY() + 124.0f);
-            edge.quadraticTo (c.x, f.getY() + 108.0f, f.getRight(), f.getY() + 124.0f);
+            edge.startNewSubPath (f.getX(), f.getY() + 132.0f);
+            edge.quadraticTo (c.x, f.getY() + 116.0f, f.getRight(), f.getY() + 132.0f);
             g.strokePath (edge, juce::PathStrokeType (0.9f));
 
             // Glass reflection
-            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), f.getX(), f.getY(), juce::Colours::white.withAlpha (0.0f), f.getX() + 40, f.getY() + 60, false));
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), f.getX(), f.getY(), juce::Colours::white.withAlpha (0.0f), f.getX() + 60, f.getY() + 70, false));
             g.fillRoundedRectangle (f, 7.0f);
             g.restoreState();
 
-            screw (g, { c.x, window (i).getBottom() - 1.0f }, 5.5f, false, false, 60.0f);
         }
 
         if (engraving.isNotEmpty())
@@ -376,30 +370,24 @@ namespace Graphite
             return p;
         }
 
-        // GR bar positions for 0, -1, -3, -6, -10, -15, -20 dB.
-        inline float barFrac (float gr)
-        {
-            static const float t[][2] = { { 0, 0 }, { 1, .159f }, { 3, .323f }, { 6, .49f }, { 10, .66f }, { 15, .838f }, { 20, 1 } };
-            gr = juce::jlimit (0.0f, 20.0f, gr);
-            for (int i = 1; i < 7; ++i)
-                if (gr <= t[i][0])
-                    return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (gr - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
-            return 1.0f;
-        }
+        // Drive bar: added harmonics from -50 dB (empty) to -10 dB (full) below the signal.
+        constexpr float driveLo = -50.0f, driveHi = -10.0f;
+        inline float barFrac (float driveDb) { return juce::jlimit (0.0f, 1.0f, (driveDb - driveLo) / (driveHi - driveLo)); }
     }
 
     TubeVuMeter::TubeVuMeter() : rng (5) { setOpaque (false); }
 
-    void TubeVuMeter::update (float grDb, float tubeTarget, float dt)
+    void TubeVuMeter::update (float grDb, float driveDb, float tubeTarget, float dt)
     {
+        using namespace TubeGeom;
         const float n0 = needle, b0 = barLevel, t0 = tubes;
         needle = vuStep (needle, -juce::jlimit (0.0f, 24.0f, grDb), dt);
-        const float target = juce::jlimit (0.0f, 20.0f, grDb);
-        barLevel += (target - barLevel) * (1.0f - std::exp (-dt / (target > barLevel ? 0.01f : 0.25f)));
+        const float target = juce::jlimit (driveLo - 2.0f, driveHi + 2.0f, driveDb);
+        barLevel += (target - barLevel) * (1.0f - std::exp (-dt / (target > barLevel ? 0.02f : 0.3f)));
         // Tubes warm up and cool down slowly, with a faint flicker while lit.
         tubes += (tubeTarget - tubes) * (1.0f - std::exp (-dt / (tubeTarget > tubes ? 0.35f : 0.6f)));
         flicker = 0.9f * flicker + 0.1f * (rng.nextFloat() - 0.5f);
-        if (std::abs (needle - n0) > 0.004f || std::abs (barLevel - b0) > 0.01f || std::abs (tubes - t0) > 0.002f || tubes > 0.02f)
+        if (std::abs (needle - n0) > 0.004f || std::abs (barLevel - b0) > 0.05f || std::abs (tubes - t0) > 0.002f || tubes > 0.02f)
             repaint();
     }
 
@@ -510,21 +498,21 @@ namespace Graphite
         g.drawText ("dB", juce::Rectangle<float> (40, 14).withCentre ({ 190, 95 }), juce::Justification::centred);
         g.restoreState();
 
-        // Bottom section: brass screw, "GAIN REDUCTION", bar track and scale.
+        // Bottom section: brass screw, "DRIVE", bar track and scale.
         screw (g, { 190, 136 }, 6.0f, true, false, 50.0f);
         g.setColour (gold);
         g.setFont (font (12.0f, Weight::serif, 0.3f));
-        g.drawText ("GAIN REDUCTION", juce::Rectangle<float> (180, 14).withCentre ({ 190, 150 }), juce::Justification::centred);
+        g.drawText ("DRIVE", juce::Rectangle<float> (180, 14).withCentre ({ 190, 150 }), juce::Justification::centred);
         g.setColour (gold.withAlpha (0.5f));
-        g.drawLine (78, 150.5f, 108, 150.5f, 0.7f);
-        g.drawLine (272, 150.5f, 302, 150.5f, 0.7f);
+        g.drawLine (100, 150.5f, 160, 150.5f, 0.7f);
+        g.drawLine (220, 150.5f, 280, 150.5f, 0.7f);
 
         g.setColour (juce::Colour (0xff050403));
         g.fillRoundedRectangle (bar.expanded (3.0f), 7.0f);
         g.setColour (gold.withAlpha (0.4f));
         g.drawRoundedRectangle (bar.expanded (3.0f), 7.0f, 0.8f);
 
-        const std::pair<float, const char*> marks[] = { { 0, "0" }, { 1, "-1" }, { 3, "-3" }, { 6, "-6" }, { 10, "-10" }, { 15, "-15" }, { 20, "-20" } };
+        const std::pair<float, const char*> marks[] = { { -50, "-50" }, { -40, "-40" }, { -30, "-30" }, { -20, "-20" }, { -10, "-10" } };
         g.setFont (font (11.5f, Weight::serif));
         for (auto& [gr, t] : marks)
         {
@@ -619,7 +607,7 @@ namespace Graphite
         g.fillRect (frame);
         g.restoreState();
 
-        // Gain reduction bar
+        // Drive bar
         const int segs = 24;
         const float gap = 1.2f, segW = (bar.getWidth() - gap * (segs - 1)) / segs;
         const float lit = barFrac (barLevel);
@@ -956,7 +944,7 @@ namespace Graphite
         // Lit centre line from the bottom of the slot up to the cap.
         const float prop = (float) valueToProportionOfLength (getValue());
         const float capCy = trackTop + (1.0f - prop) * trackLen;
-        const float lineTop = capCy + 10.0f, lineBottom = slot.getBottom() - 6.0f;
+        const float lineTop = capCy + 14.0f, lineBottom = slot.getBottom() - 6.0f;
         if (lineBottom > lineTop && isEnabled())
         {
             const float cx = slot.getCentreX();
@@ -966,28 +954,8 @@ namespace Graphite
             g.fillRoundedRectangle (cx - 1.2f, lineTop, 2.4f, lineBottom - lineTop, 1.2f);
         }
 
-        // Cap: chrome with grooves and a glowing line in the path colour.
-        const juce::Rectangle<float> capR (slot.getCentreX() - 22.0f, capCy - 18.0f, 44.0f, 36.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.fillRoundedRectangle (capR.translated (0, 4).expanded (1.5f), 5.0f);
-        {
-            juce::ColourGradient chrome (juce::Colour (0xffe9ecee), 0, capR.getY(), juce::Colour (0xff3b3e41), 0, capR.getBottom(), false);
-            chrome.addColour (0.18, juce::Colour (0xff8d9196));
-            chrome.addColour (0.45, juce::Colour (0xffc7cacd));
-            chrome.addColour (0.55, juce::Colour (0xff5d6165));
-            chrome.addColour (0.8, juce::Colour (0xffb5b9bc));
-            g.setGradientFill (chrome);
-            g.fillRoundedRectangle (capR, 4.0f);
-        }
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        for (float dy : { -11.0f, -5.5f, 5.5f, 11.0f })
-            g.drawLine (capR.getX() + 3, capCy + dy, capR.getRight() - 3, capCy + dy, 0.7f);
-        g.setColour (juce::Colours::white.withAlpha (0.5f));
-        g.drawLine (capR.getX() + 4, capR.getY() + 1, capR.getRight() - 4, capR.getY() + 1, 0.8f);
-        g.setColour (colour.withAlpha (0.35f));
-        g.fillRect (capR.getX() + 1, capCy - 2.0f, capR.getWidth() - 2, 4.0f);
-        g.setColour (colour.brighter (0.4f));
-        g.fillRect (capR.getX() + 1, capCy - 0.8f, capR.getWidth() - 2, 1.6f);
+        // Cap: sculpted brushed steel with the path colour in its groove.
+        drawFaderCap (g, juce::Rectangle<float> (slot.getCentreX() - 21.0f, capCy - 16.0f, 42.0f, 32.0f), colour, isEnabled());
 
         // Value display
         g.setColour (colour);

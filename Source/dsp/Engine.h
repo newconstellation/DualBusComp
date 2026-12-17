@@ -70,6 +70,7 @@ namespace dbc
         MeterValue inPeak[2], outPeak[2];           // dBFS
         MeterValue grA, grA1, grA2, grB, grAL, grAR;
         MeterValue aOut[2], bOut[2];                // each path's level after its fader, dBFS            // dB of reduction, positive
+        MeterValue bDrive;                          // Path B added harmonics vs Path B signal, dB (drive + warmth)
         MeterValue residual;                        // dBFS, phase check only
         MeterValue inLufs, outLufs;                 // latest LUFS-S
         MeterValue makeupA, makeupB;                // current auto-gain makeup, dB

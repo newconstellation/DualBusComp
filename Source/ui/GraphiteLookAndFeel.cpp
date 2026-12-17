@@ -123,37 +123,112 @@ namespace Graphite
             g.fillRect (r.getX(), y, r.getWidth(), 1.0f);
     }
 
+    void drawFaderCap (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour accent, bool glow)
+    {
+        const float rad = juce::jmin (4.0f, r.getHeight() * 0.14f);
+
+        // Soft contact shadow, deeper below the cap than above it.
+        for (int i = 4; i >= 1; --i)
+        {
+            const float e = (float) i * 1.6f;
+            g.setColour (juce::Colours::black.withAlpha (0.13f));
+            g.fillRoundedRectangle (r.translated (0, 2.0f + (float) i * 1.2f).expanded (e * 0.6f, e * 0.4f), rad + e);
+        }
+
+        // Body (the cap's side walls show as a dark rim).
+        g.setColour (juce::Colour (0xff141618));
+        g.fillRoundedRectangle (r, rad);
+
+        // Top face: sculpted finger dish, light from above.
+        const auto top = r.reduced (1.2f, 1.0f);
+        {
+            juce::ColourGradient prof (juce::Colour (0xfff3f5f6), 0, top.getY(), juce::Colour (0xff34383b), 0, top.getBottom(), false);
+            prof.addColour (0.07, juce::Colour (0xffd6dadd));
+            prof.addColour (0.20, juce::Colour (0xff9a9fa3));
+            prof.addColour (0.36, juce::Colour (0xff5b6064));
+            prof.addColour (0.45, juce::Colour (0xff8d9397));
+            prof.addColour (0.55, juce::Colour (0xff4c5155));
+            prof.addColour (0.66, juce::Colour (0xffa9aeb2));
+            prof.addColour (0.82, juce::Colour (0xff7e8387));
+            prof.addColour (0.94, juce::Colour (0xff4a4f53));
+            g.setGradientFill (prof);
+            g.fillRoundedRectangle (top, rad - 0.5f);
+        }
+
+        // Fine horizontal brushing.
+        {
+            g.saveState();
+            g.reduceClipRegion (top.toNearestInt());
+            juce::Random rng (77);
+            for (float y = top.getY() + 0.5f; y < top.getBottom(); y += 0.75f)
+            {
+                const bool lightLine = rng.nextBool();
+                g.setColour ((lightLine ? juce::Colours::white : juce::Colours::black).withAlpha (0.025f + 0.05f * rng.nextFloat()));
+                const float x0 = top.getX() + rng.nextFloat() * top.getWidth() * 0.3f;
+                g.drawHorizontalLine ((int) y, x0, top.getRight() - rng.nextFloat() * top.getWidth() * 0.3f);
+            }
+            g.restoreState();
+        }
+
+        // Front and back chamfers: a bright bevel facing the light, a dark one facing away.
+        {
+            const float bh = top.getHeight() * 0.17f;
+            auto upper = top.withHeight (bh), lower = top.withTop (top.getBottom() - bh);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.55f), 0, upper.getY(), juce::Colours::white.withAlpha (0.1f), 0, upper.getBottom(), false));
+            g.fillRoundedRectangle (upper, rad - 0.5f);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.15f), 0, lower.getY(), juce::Colours::black.withAlpha (0.55f), 0, lower.getBottom(), false));
+            g.fillRoundedRectangle (lower, rad - 0.5f);
+            g.setColour (juce::Colours::black.withAlpha (0.4f));
+            g.drawLine (upper.getX() + 1, upper.getBottom(), upper.getRight() - 1, upper.getBottom(), 0.8f);
+            g.setColour (juce::Colours::white.withAlpha (0.35f));
+            g.drawLine (lower.getX() + 1, lower.getY(), lower.getRight() - 1, lower.getY(), 0.8f);
+        }
+
+        // Rounded shoulders left and right.
+        {
+            juce::ColourGradient side (juce::Colours::black.withAlpha (0.45f), top.getX(), 0, juce::Colours::black.withAlpha (0.45f), top.getRight(), 0, false);
+            side.addColour (0.16, juce::Colours::black.withAlpha (0.0f));
+            side.addColour (0.84, juce::Colours::black.withAlpha (0.0f));
+            g.setGradientFill (side);
+            g.fillRoundedRectangle (top, rad - 0.5f);
+        }
+
+        // Lips: specular top edge, shadowed bottom edge.
+        g.setColour (juce::Colours::white.withAlpha (0.8f));
+        g.drawLine (top.getX() + rad, top.getY() + 0.6f, top.getRight() - rad, top.getY() + 0.6f, 0.9f);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.drawLine (top.getX() + rad, top.getBottom() - 0.6f, top.getRight() - rad, top.getBottom() - 0.6f, 1.0f);
+
+        // Grip ridges either side of the line.
+        const float cy = top.getCentreY();
+        for (float k : { -0.3f, 0.3f })
+        {
+            const float y = cy + k * top.getHeight();
+            g.setColour (juce::Colours::black.withAlpha (0.35f));
+            g.drawLine (top.getX() + 4, y, top.getRight() - 4, y, 0.8f);
+            g.setColour (juce::Colours::white.withAlpha (0.28f));
+            g.drawLine (top.getX() + 4, y + 0.9f, top.getRight() - 4, y + 0.9f, 0.7f);
+        }
+
+        // Inset groove with the coloured line.
+        const auto groove = juce::Rectangle<float> (top.getX() + 2.0f, cy - 2.2f, top.getWidth() - 4.0f, 4.4f);
+        g.setColour (juce::Colour (0xff0a0b0c));
+        g.fillRoundedRectangle (groove, 1.5f);
+        g.setColour (juce::Colours::white.withAlpha (0.3f));
+        g.drawLine (groove.getX() + 1, groove.getBottom() + 0.4f, groove.getRight() - 1, groove.getBottom() + 0.4f, 0.7f);
+        if (glow)
+        {
+            g.setColour (accent.withAlpha (0.35f));
+            g.fillRoundedRectangle (groove.reduced (0.5f, 0.6f), 1.2f);
+        }
+        g.setColour (glow ? accent.brighter (0.35f) : accent);
+        g.fillRoundedRectangle (groove.reduced (1.0f, 1.4f), 0.8f);
+    }
+
     void fillFaderCap (juce::Graphics& g, juce::Rectangle<float> r, int style)
     {
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.fillRoundedRectangle (r.translated (0, 4).expanded (1, 1), 4.0f);
-
-        juce::ColourGradient grad;
-        const float x = r.getX(), y0 = r.getY(), y1 = r.getBottom();
-        if (style == 1)
-        {
-            grad = juce::ColourGradient (juce::Colour (0xffc6ebff), x, y0, juce::Colour (0xff2a74a6), x, y1, false);
-            grad.addColour (0.40, juce::Colour (0xff46a6e0)); grad.addColour (0.50, juce::Colour (0xff164f75)); grad.addColour (0.56, juce::Colour (0xff56b3ea));
-        }
-        else if (style == 2)
-        {
-            grad = juce::ColourGradient (juce::Colour (0xffffe2b3), x, y0, juce::Colour (0xffbf7520), x, y1, false);
-            grad.addColour (0.40, juce::Colour (0xfff2a440)); grad.addColour (0.50, juce::Colour (0xff8f520f)); grad.addColour (0.56, juce::Colour (0xfff7ad4c));
-        }
-        else
-        {
-            grad = juce::ColourGradient (juce::Colour (0xfff4f6f7), x, y0, juce::Colour (0xff8f9397), x, y1, false);
-            grad.addColour (0.40, juce::Colour (0xffb9bdc1)); grad.addColour (0.50, juce::Colour (0xff5e6266)); grad.addColour (0.56, juce::Colour (0xffd3d6d9));
-        }
-        g.setGradientFill (grad);
-        g.fillRoundedRectangle (r, 3.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.5f));
-        g.drawLine (r.getX() + 3, r.getY() + 0.5f, r.getRight() - 3, r.getY() + 0.5f, 1.0f);
-        const float my = r.getY() + 14.0f * r.getHeight() / 30.0f;
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
-        g.fillRect (r.getX() + 3, my, r.getWidth() - 6, 2.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.35f));
-        g.fillRect (r.getX() + 3, my + 2, r.getWidth() - 6, 1.0f);
+        const auto accent = style == 1 ? juce::Colour (0xff6cc9f5) : style == 2 ? juce::Colour (0xffffae40) : juce::Colour (0xffe8eaec);
+        drawFaderCap (g, r, accent, style != 0);
     }
 
     void drawGlowLine (juce::Graphics& g, const juce::Path& p, juce::Colour line, juce::Colour glow, float width)

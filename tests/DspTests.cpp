@@ -207,6 +207,33 @@ namespace
         check (std::abs (b - 2.0f * a) < 0.3f, "B follows A 2x: A " + juce::String (a, 2) + " dB, B " + juce::String (b, 2) + " dB");
     }
 
+    // Path B drive meter: how loud the added harmonics are against the Path B signal.
+    void driveMeterTest()
+    {
+        std::printf ("Path B drive meter\n");
+        auto measure = [] (float drive, float warmth, float sineDb)
+        {
+            EngineSettings s;
+            s.bDrive = drive; s.bWarmth = warmth; s.autoGain = 0;
+            Engine e;
+            e.prepare (sr, maxBlock, 2);
+            float last = -200.0f;
+            const float amp = dbToGain (sineDb);
+            run (e, s, (int) sr * 2, 3, [&] (const juce::AudioBuffer<float>&, int start, int)
+            {
+                const float v = e.meters.bDrive.take();
+                if (start > sr) last = std::max (last, v);
+            }, [&] (int i, int c) { return amp * (float) std::sin (2.0 * pi * 220.0 * i / sr + c); });
+            return last;
+        };
+        const float off = measure (0.0f, 0.0f, -18.0f);
+        const float def = measure (4.5f, 0.4f, -18.0f);
+        const float hot = measure (12.0f, 0.4f, -18.0f);
+        const float max = measure (18.0f, 1.0f, -6.0f);
+        std::printf ("    drive 0: %.1f dB, default: %.1f dB, 12 dB: %.1f dB, 18 dB hot: %.1f dB\n", off, def, hot, max);
+        check (def > off && hot > def && max > hot, "drive meter rises with drive");
+    }
+
     void stabilityTest()
     {
         std::printf ("Random settings, odd block sizes, sample rates\n");
@@ -270,6 +297,7 @@ int main()
     latencyTest();
     bypassTest();
     gainReductionTest();
+    driveMeterTest();
     stabilityTest();
     loudnessTest();
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL PASSED" : "FAILED", failures, failures == 1 ? "" : "s");

@@ -31,7 +31,7 @@ private:
         bool isA;
         juce::Colour colour;
         std::unique_ptr<juce::Component> meter;
-        Graphite::SteelVuPair* steel = nullptr;   // Path A
+        Graphite::SteelVu* steel = nullptr;   // Path A
         Graphite::TubeVuMeter* tube = nullptr;    // Path B
         std::unique_ptr<Graphite::HwButton> onButton;
         std::unique_ptr<Graphite::DropDown> mode;

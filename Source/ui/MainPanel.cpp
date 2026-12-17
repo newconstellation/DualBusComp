@@ -194,7 +194,7 @@ void MainPanel::buildPath (PathUi& ui, bool isA)
 
     if (isA)
     {
-        auto m = std::make_unique<SteelVuPair>();
+        auto m = std::make_unique<SteelVu>();
         ui.steel = m.get();
         ui.meter = std::move (m);
     }
@@ -203,7 +203,7 @@ void MainPanel::buildPath (PathUi& ui, bool isA)
         auto m = std::make_unique<TubeVuMeter>();
         ui.tube = m.get();
         ui.meter = std::move (m);
-        ui.tube->setTooltip ("Path B gain reduction. The tubes light while drive or warmth is engaged.");
+        ui.tube->setTooltip ("Needle: Path B gain reduction. Bar: drive, how loud the harmonics from Drive and Warmth are against the Path B signal. The tubes light while saturation is engaged.");
     }
     addAndMakeVisible (*ui.meter);
 
@@ -568,14 +568,15 @@ void MainPanel::refresh (float dt)
     const float grA = std::max (0.0f, m.grA.take (0.0f));
     const float grB = std::max (0.0f, m.grB.take (0.0f));
     const float grA1 = m.grA1.take (0.0f), grA2 = m.grA2.take (0.0f);
-    const float grAL = m.grAL.take (0.0f), grAR = m.grAR.take (0.0f);
-    pathA.steel->setGr (grAL, grAR, dt);
+    m.grAL.take (0.0f); m.grAR.take (0.0f);   // per-channel GR is not shown any more
+    pathA.steel->setGr (param (ParamID::aOn) > 0.5f ? grA : 0.0f, dt);
     {
         // Tubes light while Path B's saturation (drive or warmth) is in the signal.
         const bool engaged = param (ParamID::bOn) > 0.5f && ! proc.phaseCheck.load() && proc.listen.load() == 0
                           && (param (ParamID::bDrive) > 0.05f || param (ParamID::bWarmth) > 0.5f);
         const float amount = juce::jlimit (0.0f, 1.0f, 0.45f + 0.45f * param (ParamID::bDrive) / 12.0f + 0.15f * param (ParamID::bWarmth) / 100.0f);
-        pathB.tube->update (grB, engaged ? amount : 0.0f, dt);
+        const float driveDb = engaged ? m.bDrive.take() : (m.bDrive.take(), -200.0f);
+        pathB.tube->update (grB, driveDb, engaged ? amount : 0.0f, dt);
     }
     aFader.setMeters (m.aOut[0].take(), m.aOut[1].take(), param (ParamID::aOn) > 0.5f ? grA : 0.0f, dt);
     bFader.setMeters (m.bOut[0].take(), m.bOut[1].take(), param (ParamID::bOn) > 0.5f ? grB : 0.0f, dt);

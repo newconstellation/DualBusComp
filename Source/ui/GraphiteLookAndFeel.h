@@ -37,6 +37,8 @@ namespace Graphite
     void drawChevron (juce::Graphics&, juce::Point<float> centre, bool up, juce::Colour c = juce::Colour (0xffcfd3d7));
     void drawPanelTexture (juce::Graphics&, juce::Rectangle<float> r, juce::Colour top, juce::Colour bottom);
     void fillFaderCap (juce::Graphics&, juce::Rectangle<float> r, int style); // 0 chrome, 1 blue, 2 amber
+    // Sculpted brushed-steel console fader cap with an inset accent line.
+    void drawFaderCap (juce::Graphics&, juce::Rectangle<float> r, juce::Colour accent, bool glow);
     void drawGlowLine (juce::Graphics&, const juce::Path& p, juce::Colour line, juce::Colour glow, float width = 2.2f);
 
     struct Faces;
