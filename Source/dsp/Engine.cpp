@@ -282,6 +282,7 @@ namespace dbc
 
         float pkA[2] = { 0.0f, 0.0f }, pkB[2] = { 0.0f, 0.0f };
         float maxGrAL = 0.0f, maxGrAR = 0.0f, maxGrA = 0.0f, maxGrA1 = 0.0f, maxGrA2 = 0.0f, maxGrB = 0.0f, maxRes = 0.0f, maxClip = 0.0f;
+        double satEnergy = 0.0, bEnergy = 0.0;   // for the Path B drive meter
 
         for (int i = 0; i < n; ++i)
         {
@@ -365,7 +366,9 @@ namespace dbc
             float yBL = xL, yBR = xR;
             auto drive = [&] (int c, float v) noexcept
             {
-                return bDriveDc[c].apply (v, asymSat (v * driveK, 0.18f) / driveK);
+                const float out = bDriveDc[c].apply (v, asymSat (v * driveK, 0.18f) / driveK);
+                satEnergy += (double) ((out - v) * (out - v));
+                return out;
             };
             if (! check && ! s.bDrivePost) { yBL = drive (0, yBL); yBR = drive (1, yBR); }
             yBL *= dbToGain (grBL + mkB);
@@ -380,8 +383,11 @@ namespace dbc
                     // zero drive this is transparent and adds no phase shift.
                     const float hL = yBL - (float) bWarmthSplit[0].process (yBL);
                     const float hR = yBR - (float) bWarmthSplit[1].process (yBR);
-                    yBL += s.bWarmth * (softSat (hL * warmthK) / warmthK - hL);
-                    yBR += s.bWarmth * (softSat (hR * warmthK) / warmthK - hR);
+                    const float wL = s.bWarmth * (softSat (hL * warmthK) / warmthK - hL);
+                    const float wR = s.bWarmth * (softSat (hR * warmthK) / warmthK - hR);
+                    yBL += wL;
+                    yBR += wR;
+                    satEnergy += (double) (wL * wL + wR * wR);
                 }
 
                 if (s.bChar == Character::FET)
@@ -389,6 +395,7 @@ namespace dbc
                     yBL = bColour.process (0, Character::FET, yBL, cal, grBL);
                     yBR = bColour.process (1, Character::FET, yBR, cal, grBR);
                 }
+                bEnergy += (double) (yBL * yBL + yBR * yBR);
             }
 
             // --- Sum ---
@@ -432,6 +439,8 @@ namespace dbc
         meters.grA1.pushMax (maxGrA1);
         meters.grA2.pushMax (maxGrA2);
         meters.grB.pushMax (maxGrB);
+        if (! check && s.bOn && bEnergy > 1.0e-12)
+            meters.bDrive.pushMax (juce::jlimit (-120.0f, 20.0f, (float) (10.0 * std::log10 (satEnergy / bEnergy + 1.0e-12))));
         if (check) meters.residual.pushMax (gainToDb (maxRes));
         meters.clip.pushMax (maxClip > 0.0f ? gainToDb (ceiling) - gainToDb (ceiling - maxClip) : 0.0f);
         meters.makeupA.store (makeupA.current);

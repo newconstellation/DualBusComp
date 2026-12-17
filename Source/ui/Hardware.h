@@ -35,30 +35,31 @@ namespace Graphite
     };
 
     //==============================================================================
-    // Path A: two VU meters (L and R gain reduction) in a brushed-steel plate. 379 x 206.
-    class SteelVuPair : public juce::Component
+    // Path A: one VU meter (gain reduction) in a brushed-steel plate. 379 x 206.
+    class SteelVu : public juce::Component
     {
     public:
-        SteelVuPair();
+        SteelVu();
         void paint (juce::Graphics&) override;
-        void setGr (float grL, float grR, float dt);   // positive dB of reduction
+        void setGr (float grDb, float dt);             // positive dB of reduction
         juce::String engraving;                        // small text on the plate (dual-stage split)
 
     private:
         void renderBackground (juce::Graphics&);
         BackgroundCache bg;
-        float needle[2] { 0.0f, 0.0f };
+        float needle = 0.0f;
         juce::String lastEngraving;
     };
 
     //==============================================================================
-    // Path B: tube GR meter: needle + gain reduction bar, tubes glow while saturation is engaged. 379 x 206.
+    // Path B: tube meter. The needle shows gain reduction, the bar shows the drive being
+    // added (harmonics vs signal, dB), and the tubes glow while saturation is engaged. 379 x 206.
     class TubeVuMeter : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         TubeVuMeter();
         void paint (juce::Graphics&) override;
-        void update (float grDb, float tubeTarget, float dt);   // tubeTarget 0..1
+        void update (float grDb, float driveDb, float tubeTarget, float dt);   // tubeTarget 0..1
 
     private:
         void renderBackground (juce::Graphics&);
