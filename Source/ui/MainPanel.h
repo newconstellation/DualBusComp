@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Widgets.h"
+#include "Hardware.h"
 
 class DualBusProcessor;
 
@@ -29,7 +30,9 @@ private:
     {
         bool isA;
         juce::Colour colour;
-        std::unique_ptr<Graphite::VuMeter> vu;
+        std::unique_ptr<juce::Component> meter;
+        Graphite::SteelVuPair* steel = nullptr;   // Path A
+        Graphite::TubeVuMeter* tube = nullptr;    // Path B
         std::unique_ptr<Graphite::HwButton> onButton;
         std::unique_ptr<Graphite::DropDown> mode;
         std::unique_ptr<Graphite::SegSwitch> routing;   // Path A only
@@ -76,11 +79,11 @@ private:
     std::unique_ptr<SliderAtt> scaleAtt, amountAtt;
 
     // Levels
-    Graphite::LedMeter inMeter { "INPUT", 70, 28 }, outMeter { "OUTPUT", 60, 18 };
+    Graphite::LedMeter inMeter { "INPUT", 60, 18 }, outMeter { "OUTPUT", 60, 18 };
     Graphite::Fader inFader { "INPUT", 0, Graphite::Col::textHi };
     Graphite::Fader dryFader { "DRY", 0, Graphite::Col::textHi };
-    Graphite::Fader aFader { "A", 1, Graphite::Col::a };
-    Graphite::Fader bFader { "B", 2, Graphite::Col::b };
+    Graphite::FaderModule aFader { "PATH  A", Graphite::Col::a };
+    Graphite::FaderModule bFader { "PATH  B", Graphite::Col::b };
     Graphite::Fader outFader { "OUTPUT", 0, Graphite::Col::textHi };
     std::array<std::unique_ptr<SliderAtt>, 5> faderAtt;
 
@@ -90,7 +93,9 @@ private:
 
     // Readouts
     juce::String readKey[3] { "VS BYPASS", "OUT LUFS", "PEAK" }, readVal[3];
-    float peakHold = -100.0f, peakHoldAge = 0.0f;
+    float peakHold = -100.0f, peakHoldAge = 0.0f, firePhase = 0.0f;
+    Graphite::BackgroundCache bg;
+    void renderBackground (juce::Graphics&);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainPanel)
 };

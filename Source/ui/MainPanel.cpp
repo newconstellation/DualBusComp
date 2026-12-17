@@ -8,9 +8,12 @@ using namespace Graphite;
 namespace
 {
 
+    constexpr int extra = 80;                       // meter row growth for the hardware meters
     constexpr int pathTop = 66;
-    constexpr int headerRowY = pathTop + 137;
-    constexpr int knobTop = pathTop + 186;
+    constexpr int meterH = 126 + extra;
+    constexpr int headerRowY = pathTop + 137 + extra;
+    constexpr int knobTop = pathTop + 186 + extra;
+    constexpr int levelsY = 534 + extra;            // top of the levels section
 
     juce::String minus (juce::String s) { return s.replace ("-", juce::String::fromUTF8 ("\xe2\x88\x92")); }
 }
@@ -144,7 +147,7 @@ MainPanel::MainPanel (DualBusProcessor& p)
     addAndMakeVisible (inMeter);
     addAndMakeVisible (outMeter);
     const char* faderIds[] = { ParamID::inputTrim, ParamID::dryLevel, ParamID::aLevel, ParamID::bLevel, ParamID::outputTrim };
-    Fader* faders[] = { &inFader, &dryFader, &aFader, &bFader, &outFader };
+    juce::Slider* faders[] = { &inFader, &dryFader, &aFader, &bFader, &outFader };
     for (int i = 0; i < 5; ++i)
     {
         faderAtt[(size_t) i] = std::make_unique<SliderAtt> (apvts, faderIds[i], *faders[i]);
@@ -189,8 +192,20 @@ void MainPanel::buildPath (PathUi& ui, bool isA)
     ui.colour = isA ? Col::a : Col::b;
     ui.x = isA ? 18 : 883;
 
-    ui.vu = std::make_unique<VuMeter> (isA ? "A GR" : "B GR");
-    addAndMakeVisible (*ui.vu);
+    if (isA)
+    {
+        auto m = std::make_unique<SteelVuPair>();
+        ui.steel = m.get();
+        ui.meter = std::move (m);
+    }
+    else
+    {
+        auto m = std::make_unique<TubeVuMeter>();
+        ui.tube = m.get();
+        ui.meter = std::move (m);
+        ui.tube->setTooltip ("Path B gain reduction. The tubes light while drive or warmth is engaged.");
+    }
+    addAndMakeVisible (*ui.meter);
 
     ui.onButton = std::make_unique<HwButton> ("ON", isA ? HwButton::lampBlue : HwButton::lampAmber);
     ui.onButton->setClickingTogglesState (true);
@@ -215,7 +230,8 @@ void MainPanel::buildPath (PathUi& ui, bool isA)
     const auto& specs = isA ? aSingleKnobs : bKnobs;
     for (size_t i = 0; i < 6; ++i)
     {
-        ui.knobs[i] = std::make_unique<Knob> (specs[i].label, specs[i].lo, specs[i].hi, ui.colour);
+        if (isA) ui.knobs[i] = std::make_unique<LedKnob> (specs[i].label, specs[i].lo, specs[i].hi, ui.colour);
+        else     ui.knobs[i] = std::make_unique<FireKnob> (specs[i].label, specs[i].lo, specs[i].hi, ui.colour);
         addAndMakeVisible (*ui.knobs[i]);
     }
     bindKnobs (ui, specs);
@@ -407,7 +423,7 @@ void MainPanel::resized()
     for (auto* ui : { &pathA, &pathB })
     {
         const int x = ui->x;
-        ui->vu->setBounds (x, pathTop, 379, 126);
+        ui->meter->setBounds (x, pathTop, 379, meterH);
         const int ddW = ui->isA ? 92 : 142;
         int right = x + 2 + 376;
         ui->mode->setBounds (right - ddW, headerRowY + 4, ddW, 32);
@@ -422,30 +438,48 @@ void MainPanel::resized()
             ui->knobs[i]->setBounds (x + (int) (i % 3) * 126, knobTop + (int) (i / 3) * 133, 126, 127);
     }
 
-    grGraph.setBounds (407, 71, 470, 358);
+    grGraph.setBounds (407, 71, 470, 358 + extra);
 
     // Detector strip
-    linkBox.setBounds (407 + 98, 437 + 24, 128, 32);
-    scaleBox.setBounds (407 + 290, 437 + 24, 58, 32);
-    amountBox.setBounds (407 + 404, 437 + 24, 54, 32);
+    linkBox.setBounds (407 + 98, 437 + extra + 24, 128, 32);
+    scaleBox.setBounds (407 + 290, 437 + extra + 24, 58, 32);
+    amountBox.setBounds (407 + 404, 437 + extra + 24, 54, 32);
 
-    inMeter.setBounds (24, 547, 166, 231);
-    outMeter.setBounds (1127, 547, 134, 231);
-    inFader.setBounds (243, 546, 90, 236);
-    dryFader.setBounds (348, 546, 90, 236);
-    aFader.setBounds (452, 546, 90, 236);
-    bFader.setBounds (559, 546, 90, 236);
-    outFader.setBounds (672, 546, 90, 236);
+    inMeter.setBounds (30, levelsY + 13, 134, 231);
+    outMeter.setBounds (1116, levelsY + 13, 134, 231);
+    inFader.setBounds (176, levelsY + 12, 90, 236);
+    dryFader.setBounds (268, levelsY + 12, 90, 236);
+    aFader.setBounds (362, levelsY + 15, 160, 236);
+    bFader.setBounds (528, levelsY + 15, 160, 236);
+    outFader.setBounds (692, levelsY + 12, 90, 236);
 
-    autoGainButton.setBounds (795, 697, 150, 36);
-    softClipButton.setBounds (956, 697, 150, 36);
+    autoGainButton.setBounds (802, levelsY + 163, 150, 36);
+    softClipButton.setBounds (958, levelsY + 163, 150, 36);
     autoGainButton.fontSize = softClipButton.fontSize = 16.0f;
 }
 
 void MainPanel::paint (juce::Graphics& g)
 {
+    bg.draw (g, getLocalBounds(), [this] (juce::Graphics& ig) { renderBackground (ig); });
+
+    // Readout values (the wells are part of the background)
+    const int rx[3] = { 802, 910, 1018 }, rw[3] = { 102, 102, 90 };
+    for (int i = 0; i < 3; ++i)
+    {
+        const juce::Rectangle<float> r ((float) rx[i], (float) levelsY + 57, (float) rw[i], 85);
+        g.setColour (juce::Colour (0xffd9dce0));
+        g.setFont (font (14.5f));
+        g.drawText (readKey[i], r.withHeight (32).withTrimmedTop (11), juce::Justification::centred);
+        g.setColour (Col::readout);
+        g.setFont (font (33.0f, Weight::medium, 0.01f));
+        g.drawText (minus (readVal[i]), r.withTrimmedTop (32).withHeight (44), juce::Justification::centred);
+    }
+}
+
+void MainPanel::renderBackground (juce::Graphics& g)
+{
     const auto full = getLocalBounds().toFloat();
-    drawPanelTexture (g, full, juce::Colour (0xff1d1f22), juce::Colour (0xff141517));
+    drawPanelTexture (g, full, juce::Colour (0xff1a1b1d), juce::Colour (0xff111213));
 
     // Header bar
     {
@@ -471,13 +505,8 @@ void MainPanel::paint (juce::Graphics& g)
         g.fillRect (1207.0f, 11.0f, 1.0f, 34.0f);
     }
 
-    // Main panel plate
-    {
-        const juce::Rectangle<float> r (6, 60, 1268, 472);
-        drawPanelTexture (g, r, juce::Colour (0xff1f2124), juce::Colour (0xff18191c));
-        g.setColour (juce::Colour (0xff2a2d31));
-        g.drawRoundedRectangle (r, 6.0f, 1.0f);
-    }
+    // Main panel: graphite plate
+    drawGraphitePlate (g, { 6, 60, 1268, (float) (472 + extra) }, 8.0f, true, 31);
 
     // Path titles and colour rules
     for (auto* ui : { &pathA, &pathB })
@@ -493,7 +522,7 @@ void MainPanel::paint (juce::Graphics& g)
         g.setFont (font (25.0f));
         g.drawText (ui->isA ? "GLUE" : "CHARACTER", juce::Rectangle<float> (x + 30, (float) headerRowY, 160, 40), juce::Justification::centredLeft);
 
-        const juce::Rectangle<float> rule (x, (float) pathTop + 178.0f, 376, 2);
+        const juce::Rectangle<float> rule (x, (float) (pathTop + 178 + extra), 376, 2);
         g.setColour (glow.withAlpha (0.25f));
         g.fillRect (rule.expanded (0, 2));
         g.setColour (ui->colour.withAlpha (0.9f));
@@ -502,7 +531,7 @@ void MainPanel::paint (juce::Graphics& g)
 
     // Detector strip well
     {
-        const juce::Rectangle<float> r (407, 437, 470, 80);
+        const juce::Rectangle<float> r (407, (float) (437 + extra), 470, 80);
         fillWell (g, r);
         g.setColour (juce::Colour (0xffd9dce0));
         g.setFont (font (14.0f));
@@ -514,30 +543,21 @@ void MainPanel::paint (juce::Graphics& g)
         g.drawText ("AMT", juce::Rectangle<float> (r.getX() + 364, r.getY(), 38, r.getHeight()), juce::Justification::centredLeft);
     }
 
-    // Levels section
+    // Levels section: graphite plate
     {
-        const juce::Rectangle<float> r (0, 534, 1280, 266);
-        drawPanelTexture (g, r, juce::Colour (0xff1b1d20), juce::Colour (0xff121315));
-        g.setColour (juce::Colour (0xff050506));
-        g.fillRect (0.0f, 534.0f, 1280.0f, 1.0f);
-        g.setColour (Col::divider);
-        g.fillRect (222.0f, 556.0f, 1.0f, 214.0f);
-        g.fillRect (776.0f, 556.0f, 1.0f, 214.0f);
+        drawGraphitePlate (g, { 6, (float) levelsY + 4, 1268, 258 }, 8.0f, true, 41);
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillRect (172.0f, (float) levelsY + 26, 1.0f, 214.0f);
+        g.fillRect (792.0f, (float) levelsY + 26, 1.0f, 214.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.fillRect (173.0f, (float) levelsY + 26, 1.0f, 214.0f);
+        g.fillRect (793.0f, (float) levelsY + 26, 1.0f, 214.0f);
     }
 
-    // Readouts
-    const int rx[3] = { 795, 905, 1016 }, rw[3] = { 102, 102, 90 };
+    // Readout wells
+    const int rx[3] = { 802, 910, 1018 }, rw[3] = { 102, 102, 90 };
     for (int i = 0; i < 3; ++i)
-    {
-        const juce::Rectangle<float> r ((float) rx[i], 591, (float) rw[i], 85);
-        fillWell (g, r);
-        g.setColour (juce::Colour (0xffd9dce0));
-        g.setFont (font (14.5f));
-        g.drawText (readKey[i], r.withHeight (32).withTrimmedTop (11), juce::Justification::centred);
-        g.setColour (Col::readout);
-        g.setFont (font (33.0f, Weight::medium, 0.01f));
-        g.drawText (minus (readVal[i]), r.withTrimmedTop (32).withHeight (44), juce::Justification::centred);
-    }
+        fillWell (g, { (float) rx[i], (float) levelsY + 57, (float) rw[i], 85 });
 }
 
 //==============================================================================
@@ -548,15 +568,26 @@ void MainPanel::refresh (float dt)
     const float grA = std::max (0.0f, m.grA.take (0.0f));
     const float grB = std::max (0.0f, m.grB.take (0.0f));
     const float grA1 = m.grA1.take (0.0f), grA2 = m.grA2.take (0.0f);
-    pathA.vu->setGr (grA, dt);
-    pathB.vu->setGr (grB, dt);
+    const float grAL = m.grAL.take (0.0f), grAR = m.grAR.take (0.0f);
+    pathA.steel->setGr (grAL, grAR, dt);
+    {
+        // Tubes light while Path B's saturation (drive or warmth) is in the signal.
+        const bool engaged = param (ParamID::bOn) > 0.5f && ! proc.phaseCheck.load() && proc.listen.load() == 0
+                          && (param (ParamID::bDrive) > 0.05f || param (ParamID::bWarmth) > 0.5f);
+        const float amount = juce::jlimit (0.0f, 1.0f, 0.45f + 0.45f * param (ParamID::bDrive) / 12.0f + 0.15f * param (ParamID::bWarmth) / 100.0f);
+        pathB.tube->update (grB, engaged ? amount : 0.0f, dt);
+    }
+    aFader.setMeters (m.aOut[0].take(), m.aOut[1].take(), param (ParamID::aOn) > 0.5f ? grA : 0.0f, dt);
+    bFader.setMeters (m.bOut[0].take(), m.bOut[1].take(), param (ParamID::bOn) > 0.5f ? grB : 0.0f, dt);
+    firePhase += dt;
+    for (auto& k : pathB.knobs)
+        if (auto* fk = dynamic_cast<FireKnob*> (k.get())) { fk->setPhase (firePhase); fk->repaint(); }
     grGraph.setFrameRate (1.0f / std::max (dt, 0.001f));
     grGraph.push (param (ParamID::aOn) > 0.5f ? grA : 0.0f, param (ParamID::bOn) > 0.5f ? grB : 0.0f);
 
-    const juce::String sub = (int) param (ParamID::aMode) == 1
-        ? "body " + juce::String (grA1, 1) + "  catch " + juce::String (grA2, 1)
+    pathA.steel->engraving = (int) param (ParamID::aMode) == 1
+        ? "BODY " + juce::String (grA1, 1) + "   CATCH " + juce::String (grA2, 1)
         : juce::String();
-    if (sub != pathA.vu->subText) { pathA.vu->subText = sub; pathA.vu->repaint(); }
 
     inMeter.setLevels (m.inPeak[0].take(), m.inPeak[1].take(), dt);
     const float oL = m.outPeak[0].take(), oR = m.outPeak[1].take();
@@ -585,7 +616,7 @@ void MainPanel::refresh (float dt)
     if (k0 != readKey[0] || v0 != readVal[0] || v1 != readVal[1] || v2 != readVal[2])
     {
         readKey[0] = k0; readVal[0] = v0; readVal[1] = v1; readVal[2] = v2;
-        repaint (795, 591, 311, 85);
+        repaint (802, levelsY + 57, 306, 85);
     }
 
     phaseButton.setToggleState (proc.phaseCheck.load(), juce::dontSendNotification);

@@ -16,7 +16,8 @@ namespace Graphite
         void setLabel (const juce::String& l, const juce::String& lo, const juce::String& hi);
         std::function<juce::String()> valueOverride;   // e.g. "AUTO" when auto release is on
 
-    private:
+    protected:
+        void drawTexts (juce::Graphics&, float alpha, float minMaxY);
         juce::String label, minText, maxText;
         juce::Colour colour;
     };
