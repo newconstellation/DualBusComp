@@ -6,7 +6,7 @@
     X (bypass) X (inputTrim) X (outputTrim) X (oversampling) X (calibration) X (autoGain) X (softClip) X (dryLevel) \
     X (linkMode) X (linkScale) X (linkAmount) \
     X (aOn) X (aRouting) X (aMode) X (aChar) X (aPeakChar) X (aOrder) X (aThresh) X (aRatio) X (aAttack) X (aRelease) \
-    X (aAutoRel) X (aKnee) X (aFeedback) X (aDetBlend) X (aPeakOffset) X (aPeakRatio) X (aLevel) \
+    X (aAutoRel) X (aKnee) X (aFbFf) X (aDetBlend) X (aPeakOffset) X (aPeakRatio) X (aLevel) \
     X (aScHpf) X (aScHpfSlope) X (aScLpf) X (aStereoLink) \
     X (bOn) X (bChar) X (bThresh) X (bRatio) X (bAllButtons) X (bAttack) X (bRelease) X (bAutoRel) X (bDrive) \
     X (bDrivePos) X (bWarmth) X (bLevel) X (bScHpf) X (bScHpfSlope) X (bScLpf) X (bStereoLink)
@@ -106,7 +106,7 @@ void DualBusProcessor::readSettings (dbc::EngineSettings& s) const noexcept
     s.aRelease = f (r.aRelease);
     s.aAutoRel = b (r.aAutoRel);
     s.aKnee = f (r.aKnee);
-    s.aFeedback = f (r.aFeedback) * 0.01f;
+    s.aFeedback = 1.0f - f (r.aFbFf) * 0.01f;   // FB/FF knob: 0 = pure feedback
     s.aDetBlend = f (r.aDetBlend) * 0.01f;
     s.aPeakOffset = f (r.aPeakOffset);
     s.aPeakRatio = f (r.aPeakRatio);
@@ -248,7 +248,18 @@ void DualBusProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (xml->hasTagName (apvts.state.getType()))
         {
             auto tree = juce::ValueTree::fromXml (*xml);
-            // Future: migrate using tree["stateVersion"].
+
+            // Migrate: "aFeedback" (0..100 % feedback) became "aFbFf" (0 = feedback, 100 = feed-forward).
+            if (! tree.getChildWithProperty ("id", ParamID::aFbFf).isValid())
+            {
+                auto old = tree.getChildWithProperty ("id", ParamID::legacyAFeedback);
+                const float fb = old.isValid() ? (float) old.getProperty ("value", 30.0f) : 30.0f;
+                juce::ValueTree p ("PARAM");
+                p.setProperty ("id", ParamID::aFbFf, nullptr).setProperty ("value", 100.0f - fb, nullptr);
+                tree.appendChild (p, nullptr);
+            }
+            if (auto old = tree.getChildWithProperty ("id", ParamID::legacyAFeedback); old.isValid())
+                tree.removeChild (old, nullptr);
             apvts.replaceState (tree);
 
             // Push every restored value back through the parameter. A bool or choice whose raw

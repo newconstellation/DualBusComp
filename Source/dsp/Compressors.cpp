@@ -6,7 +6,7 @@ namespace dbc
     {
         switch (c)
         {
-            case Character::VCA:       return { 10.0f, 250.0f, 6.0f, 0.3f, 0.3f };
+            case Character::VCA:       return { 10.0f, 250.0f, 6.0f, 0.5f, 0.3f };
             case Character::OptoSS:    return { 3.0f, 300.0f, 6.0f, 0.0f, 0.2f };
             case Character::OptoTube:  return { 10.0f, 500.0f, 9.0f, 0.0f, 0.1f };
             case Character::FET:       return { 0.4f, 120.0f, 2.0f, 0.3f, 0.9f };
@@ -92,6 +92,8 @@ namespace dbc
             releaseMs = std::min (releaseMs, 60.0f);
         }
 
+        effSlope = set.matchFeedback ? matchedSlope (effRatio, effFeedback) : 1.0f / effRatio - 1.0f;
+
         rmsCoeff = timeCoeff (fs, rmsMs);
         attCoeff = (float) timeCoeff (fs, std::max (attackMs, 0.02f));
         relCoeff = (float) timeCoeff (fs, std::max (releaseMs, 5.0f));
@@ -113,10 +115,25 @@ namespace dbc
         roundCoeff = (float) timeCoeff (fs, 1.5);
     }
 
+    float CompressorStage::matchedSlope (float ratio, float feedback) noexcept
+    {
+        // Detector level = input + fb * gr, and gr = slope * (level - thresh), so in steady
+        // state gr = slope / (1 - slope * fb) * over. Solving for the slope that gives the
+        // feed-forward result s = 1/ratio - 1:  slope = s / (1 + s * fb).
+        // Limited to -10 so the feedback loop stays stable at the fastest attack times.
+        const float s = 1.0f / ratio - 1.0f;
+        const float fb = std::clamp (feedback, 0.0f, 1.0f);
+        return std::max (-10.0f, s / std::max (1.0e-3f, 1.0f + s * fb));
+    }
+
     float CompressorStage::staticCurve (float levelDb, float threshDb, float ratio, float kneeDb) noexcept
     {
+        return staticCurveSlope (levelDb, threshDb, 1.0f / ratio - 1.0f, kneeDb);
+    }
+
+    float CompressorStage::staticCurveSlope (float levelDb, float threshDb, float slope, float kneeDb) noexcept
+    {
         const float over = levelDb - threshDb;
-        const float slope = 1.0f / ratio - 1.0f;
 
         if (kneeDb > 0.0f)
         {
@@ -199,8 +216,8 @@ namespace dbc
         const float lvL = detectDb (ch[0], scL, upstreamGrL);
         const float lvR = detectDb (ch[1], scR, upstreamGrR);
 
-        const float tL = staticCurve (lvL, set.threshDb, effRatio, effKnee);
-        const float tR = staticCurve (lvR, set.threshDb, effRatio, effKnee);
+        const float tL = staticCurveSlope (lvL, set.threshDb, effSlope, effKnee);
+        const float tR = staticCurveSlope (lvR, set.threshDb, effSlope, effKnee);
         const float tLinked = std::min (tL, tR); // linked: the louder side drives both
 
         const float link = set.stereoLink;

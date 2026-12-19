@@ -29,6 +29,8 @@ namespace
     String fmtRatio (float v, int)  { return String (v, 1) + " : 1"; }
     String fmtPct (float v, int)    { return String (roundToInt (v)) + " %"; }
     String fmtX (float v, int)      { return String (v, 1) + "x"; }
+    // FB / FF blend, shown as "feedback / feed-forward" percentages.
+    String fmtFbFf (float v, int)   { const int ff = roundToInt (v); return String (100 - ff) + " / " + String (ff); }
 
     NormalisableRange<float> skewed (float lo, float hi, float centre, float step = 0.0f)
     {
@@ -38,9 +40,9 @@ namespace
     }
 
     void addFloat (Layout& l, const char* id, const char* name, NormalisableRange<float> range, float def,
-                   String (*fmt) (float, int), const char* label = "")
+                   String (*fmt) (float, int), const char* label = "", int version = 1)
     {
-        l.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, def,
+        l.add (std::make_unique<AudioParameterFloat> (ParameterID { id, version }, name, range, def,
                    AudioParameterFloatAttributes().withLabel (label).withStringFromValueFunction (fmt)));
     }
 
@@ -96,7 +98,7 @@ AudioProcessorValueTreeState::ParameterLayout Params::createLayout()
     addFloat  (l, aRelease, "A Release", skewed (50.0f, 2000.0f, 300.0f), 250.0f, fmtMs, "ms");
     addBool   (l, aAutoRel, "A Auto Release", false);
     addFloat  (l, aKnee, "A Knee", { 0.0f, 12.0f, 0.1f }, 6.0f, fmtDb, "dB");
-    addFloat  (l, aFeedback, "A Feedback", { 0.0f, 100.0f, 1.0f }, 30.0f, fmtPct, "%");
+    addFloat  (l, aFbFf, "A FB/FF Blend", { 0.0f, 100.0f, 1.0f }, 50.0f, fmtFbFf, "", 2);
     addFloat  (l, aDetBlend, "A Detector Blend", { 0.0f, 100.0f, 1.0f }, 30.0f, fmtPct, "%");
     addFloat  (l, aPeakOffset, "A Peak Offset", { 0.0f, 12.0f, 0.1f }, 6.0f, fmtDb, "dB");
     addFloat  (l, aPeakRatio, "A Peak Ratio", skewed (4.0f, 20.0f, 8.0f, 0.1f), 8.0f, fmtRatio);

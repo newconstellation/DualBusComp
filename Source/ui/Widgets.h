@@ -15,6 +15,15 @@ namespace Graphite
 
         void setLabel (const juce::String& l, const juce::String& lo, const juce::String& hi);
         std::function<juce::String()> valueOverride;   // e.g. "AUTO" when auto release is on
+        std::optional<double> detent;                  // value the knob snaps to when dragged near it
+
+        double snapValue (double v, juce::Slider::DragMode mode) override
+        {
+            if (detent && mode != juce::Slider::notDragging
+                && std::abs (v - *detent) < 0.03 * (getMaximum() - getMinimum()))
+                return *detent;
+            return v;
+        }
 
     protected:
         void drawTexts (juce::Graphics&, float alpha, float minMaxY);

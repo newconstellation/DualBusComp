@@ -110,6 +110,7 @@ namespace dbc
         a.releaseMs = s.aRelease;
         a.autoRelease = s.aAutoRel;
         a.feedback = s.aFeedback;
+        a.matchFeedback = true;   // the FB/FF knob changes the feel, not the amount of GR
         a.detBlend = s.aDetBlend;
         a.stereoLink = s.aStereoLink;
 
