@@ -26,6 +26,7 @@ namespace dbc
         float releaseMs  = 250.0f;
         bool  autoRelease = false;
         float feedback   = 0.0f;   // 0 = feedforward, 1 = feedback
+        bool  matchFeedback = false;   // keep the steady-state GR of pure feed-forward at any feedback amount
         float detBlend   = 0.3f;   // 0 = RMS, 1 = peak
         float stereoLink = 1.0f;   // 0..1
         bool  allButtons = false;
@@ -58,6 +59,11 @@ namespace dbc
                       float& grL, float& grR) noexcept;
 
         static float staticCurve (float levelDb, float threshDb, float ratio, float kneeDb) noexcept;
+        // Same curve, given the slope above the knee (dB of GR per dB over; 1/ratio - 1).
+        static float staticCurveSlope (float levelDb, float threshDb, float slope, float kneeDb) noexcept;
+        // Slope that, with the detector fed `feedback` x the stage's own GR, gives the same
+        // steady-state GR as `ratio` in pure feed-forward.
+        static float matchedSlope (float ratio, float feedback) noexcept;
 
     private:
         struct Chan
@@ -83,7 +89,7 @@ namespace dbc
         float autoSlowAtt = 0.0f, autoSlowRel = 0.0f, autoFastRel = 0.0f;
         float optoAtt = 0.0f, optoFastRel = 0.0f, optoSlowRelBase = 0.0f;
         float fatigueUp = 0.0f, fatigueDown = 0.0f, roundCoeff = 0.0f;
-        float effRatio = 4.0f, effKnee = 6.0f, effBlend = 0.3f, effFeedback = 0.0f;
+        float effRatio = 4.0f, effKnee = 6.0f, effBlend = 0.3f, effFeedback = 0.0f, effSlope = -0.75f;
         double fsInv = 1.0 / 48000.0;
     };
 

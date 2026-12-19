@@ -35,7 +35,8 @@ namespace ParamID
     inline constexpr const char* aRelease     = "aRelease";
     inline constexpr const char* aAutoRel     = "aAutoRel";
     inline constexpr const char* aKnee        = "aKnee";
-    inline constexpr const char* aFeedback    = "aFeedback";
+    inline constexpr const char* aFbFf        = "aFbFf";       // 0 = pure feedback, 50 = 50/50, 100 = pure feed-forward
+    inline constexpr const char* legacyAFeedback = "aFeedback"; // replaced by aFbFf (0..100 % feedback); only read to migrate old sessions
     inline constexpr const char* aDetBlend    = "aDetBlend";
     inline constexpr const char* aPeakOffset  = "aPeakOffset";
     inline constexpr const char* aPeakRatio   = "aPeakRatio";

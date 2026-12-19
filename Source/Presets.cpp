@@ -12,7 +12,7 @@ namespace Presets
             { "2500 + Fatso Mix Bus", {
                 { aMode, 0 }, { aChar, 0 }, { aRouting, 0 },
                 { aThresh, -16.0f }, { aRatio, 3.0f }, { aAttack, 10.0f }, { aRelease, 300.0f }, { aAutoRel, 1 },
-                { aKnee, 6.0f }, { aFeedback, 30.0f }, { aDetBlend, 30.0f },
+                { aKnee, 6.0f }, { aFbFf, 70.0f }, { aDetBlend, 30.0f },
                 { aScHpf, 60.0f }, { aScHpfSlope, 0 }, { aStereoLink, 100.0f },
                 { bChar, 0 }, { bThresh, -24.0f }, { bRatio, 8.0f }, { bAttack, 3.0f }, { bRelease, 250.0f },
                 { bDrive, 3.0f }, { bDrivePos, 1 }, { bWarmth, 50.0f }, { bLevel, -10.0f },
@@ -41,7 +41,7 @@ namespace Presets
 
             { "Drum Smash (All Buttons)", {
                 { aMode, 0 }, { aChar, 0 }, { aThresh, -14.0f }, { aRatio, 4.0f }, { aAttack, 3.0f },
-                { aRelease, 150.0f }, { aKnee, 3.0f }, { aFeedback, 10.0f },
+                { aRelease, 150.0f }, { aKnee, 3.0f }, { aFbFf, 90.0f },
                 { bChar, 1 }, { bAllButtons, 1 }, { bThresh, -26.0f }, { bRelease, 60.0f },
                 { bDrive, 6.0f }, { bWarmth, 40.0f }, { bLevel, -12.0f }, { bScHpf, 110.0f }, { bScHpfSlope, 2 },
                 { linkMode, 0 }, { softClip, 1 }, { autoGain, 1 } } },

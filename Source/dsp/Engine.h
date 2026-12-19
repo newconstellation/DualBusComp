@@ -33,7 +33,7 @@ namespace dbc
         Character aChar = Character::VCA, aPeakChar = Character::VCA;
         float aThresh = -18.0f, aRatio = 4.0f, aAttack = 10.0f, aRelease = 250.0f, aKnee = 6.0f;
         bool  aAutoRel = false;
-        float aFeedback = 0.3f, aDetBlend = 0.3f, aPeakOffset = 6.0f, aPeakRatio = 8.0f;
+        float aFeedback = 0.5f, aDetBlend = 0.3f, aPeakOffset = 6.0f, aPeakRatio = 8.0f;
         float aLevelDb = 0.0f;
         float aScHpf = 90.0f, aScLpf = 20000.0f, aStereoLink = 1.0f;
         int   aScSlope = 1;

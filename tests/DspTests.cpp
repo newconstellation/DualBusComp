@@ -234,6 +234,25 @@ namespace
         check (def > off && hot > def && max > hot, "drive meter rises with drive");
     }
 
+    // FB/FF blend is gain matched: steady-state GR is the same at any blend.
+    void fbFfGainMatchTest()
+    {
+        std::printf ("FB/FF blend gain match\n");
+        for (float ratio : { 2.0f, 4.0f, 10.0f })
+        {
+            EngineSettings s;
+            s.bOn = false; s.bFollowsA = false;
+            s.aThresh = -20.0f; s.aRatio = ratio; s.aKnee = 0.0f; s.aDetBlend = 1.0f;
+            s.aAttack = 1.0f; s.aRelease = 200.0f; s.aScHpf = 20.0f;
+            float gr[3];
+            const float fbs[3] = { 0.0f, 0.5f, 1.0f };
+            for (int i = 0; i < 3; ++i) { s.aFeedback = fbs[i]; gr[i] = steadyGr (s, -10.0f, &EngineMeters::grA); }
+            const float spread = std::max ({ gr[0], gr[1], gr[2] }) - std::min ({ gr[0], gr[1], gr[2] });
+            check (spread < 0.3f, juce::String (ratio, 0) + ":1  FF " + juce::String (gr[0], 2) + " dB, 50/50 " + juce::String (gr[1], 2)
+                                  + " dB, FB " + juce::String (gr[2], 2) + " dB");
+        }
+    }
+
     // A UI frame with no new audio block must hold the last reading, not drop to zero.
     void meterHoldTest()
     {
@@ -272,6 +291,8 @@ namespace
                 s.bDrive = 18.0f * u (rng); s.bWarmth = u (rng); s.parallel = u (rng) > 0.5f;
                 s.softClip = u (rng) > 0.5f; s.aScHpf = 20.0f + 280.0f * u (rng); s.aScSlope = trial % 3;
                 s.bScLpf = 2000.0f + 18000.0f * u (rng);
+                // FB/FF blend at the extremes too, with fast attacks and high ratios.
+                s.aFeedback = trial % 4 == 0 ? 1.0f : u (rng); s.aRatio = 1.5f + 8.5f * u (rng); s.aAttack = trial % 4 == 0 ? 0.1f : 0.1f + 29.9f * u (rng);
                 run (e, s, (int) rate, trial, [&] (const juce::AudioBuffer<float>& b, int, int n)
                 {
                     for (int c = 0; c < b.getNumChannels(); ++c)
@@ -315,6 +336,7 @@ int main()
     gainReductionTest();
     driveMeterTest();
     meterHoldTest();
+    fbFfGainMatchTest();
     stabilityTest();
     loudnessTest();
     std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL PASSED" : "FAILED", failures, failures == 1 ? "" : "s");

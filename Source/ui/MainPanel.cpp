@@ -25,7 +25,7 @@ static const std::array<MainPanel::KnobSpec, 6> aSingleKnobs {{
     { ParamID::aAttack,   "ATTACK",    "0.1", "30 ms" },
     { ParamID::aRelease,  "RELEASE",   "50", "2.0 s" },
     { ParamID::aKnee,     "KNEE",      "0.0", "12.0 dB" },
-    { ParamID::aFeedback, "FEEDBACK",  "0 %", "100 %" } }};
+    { ParamID::aFbFf,     "FB / FF",   "FB", "FF" } }};
 
 static const std::array<MainPanel::KnobSpec, 6> aDualKnobs {{
     { ParamID::aThresh,     "THRESHOLD",   "-40", "0" },
@@ -251,6 +251,12 @@ void MainPanel::bindKnobs (PathUi& ui, const std::array<KnobSpec, 6>& specs)
         ui.boundIds[i] = specs[i].id;
         k.valueOverride = nullptr;
         const juce::String id (specs[i].id);
+        k.detent.reset();
+        if (id == ParamID::aFbFf)
+        {
+            k.detent = 50.0;   // centre detent: 50 / 50
+            k.valueOverride = [&k] { return juce::approximatelyEqual (k.getValue(), 50.0) ? juce::String ("50 / 50") : k.getTextFromValue (k.getValue()); };
+        }
         if (id == ParamID::aRelease)
             k.valueOverride = [this, &k]
             {
@@ -316,7 +322,7 @@ void MainPanel::applyCharacterDefaults (bool forPathA, int index)
         setParam (ParamID::aAttack, d.attackMs);
         setParam (ParamID::aRelease, d.releaseMs);
         setParam (ParamID::aKnee, d.kneeDb);
-        setParam (ParamID::aFeedback, d.feedback * 100.0f);
+        setParam (ParamID::aFbFf, 100.0f - d.feedback * 100.0f);
         setParam (ParamID::aDetBlend, d.detBlend * 100.0f);
     }
     else
