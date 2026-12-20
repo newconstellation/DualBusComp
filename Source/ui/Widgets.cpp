@@ -630,10 +630,11 @@ namespace Graphite
     //==============================================================================
     GrGraph::GrGraph() { setOpaque (false); }
 
-    void GrGraph::push (float a, float b)
+    void GrGraph::push (float a, float b, float dt)
     {
         histA[(size_t) write] = a;
         histB[(size_t) write] = b;
+        histDt[(size_t) write] = dt;
         write = (write + 1) % historyLen;
         filled = std::min (filled + 1, historyLen);
         repaint();
@@ -685,23 +686,25 @@ namespace Graphite
             g.strokePath (axis, juce::PathStrokeType (1.0f));
         }
 
-        // History, newest at the right edge, 3 s window.
-        const int n = std::min (filled, (int) std::lround (frameRate * 3.0f));
+        // History, newest at the right edge, 3 s window. Each point sits at its real age
+        // (sum of the frame times after it), so an uneven UI timer can't stretch the trace.
         auto build = [&] (const std::array<float, historyLen>& h)
         {
             juce::Path p;
-            for (int i = 0; i < n; ++i)
+            float age = 0.0f;
+            for (int i = 0; i < filled; ++i)
             {
-                const int idx = (write - n + i + historyLen) % historyLen;
-                const float t = 3.0f - (float) (n - 1 - i) / frameRate;
-                const auto pt = juce::Point<float> (X (t), Y (juce::jlimit (0.0f, 20.0f, h[(size_t) idx])));
+                const int idx = (write - 1 - i + historyLen) % historyLen;
+                const auto pt = juce::Point<float> (X (3.0f - std::min (age, 3.2f)), Y (juce::jlimit (0.0f, 20.0f, h[(size_t) idx])));
                 if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt);
+                if (age > 3.0f) break;
+                age += histDt[(size_t) idx];
             }
             return p;
         };
         g.saveState();
         g.reduceClipRegion (juce::Rectangle<int> (78, 60, 376, (int) bottom - 56));
-        if (n > 1)
+        if (filled > 1)
         {
             if (showB) drawGlowLine (g, build (histB), Col::bLine, Col::bGlow);
             if (showA) drawGlowLine (g, build (histA), Col::aLine, Col::aGlow);
