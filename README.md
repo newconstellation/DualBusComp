@@ -39,7 +39,23 @@ Outputs land in `build/DualBus_artefacts/Release/` (`AU/Dual Bus.component`, `VS
 
 ### Installing on the studio Macs
 
-Every push builds universal (Apple Silicon + Intel) AU and VST3 bundles in GitHub Actions (the **DualBus-macOS** artifact on the run page). They are ad-hoc signed, not notarized, so after unzipping:
+Use the signed and notarized installer. It puts the AU and VST3 in `/Library/Audio/Plug-Ins`, with no quarantine clearing needed. To make one:
+
+```sh
+packaging/build_installer.sh
+```
+
+The script builds a universal Release, runs the DSP tests, signs with the Developer ID certificates in the keychain, notarizes, staples and writes `dist/DualBus-<version>-macOS.pkg`. It needs notary credentials stored once on that Mac:
+
+```sh
+xcrun notarytool store-credentials dualbus-notary
+```
+
+Delete any older copy in `~/Library/Audio/Plug-Ins`, so the DAW does not see two.
+
+#### Test builds from CI
+
+Every push also builds AU and VST3 bundles in GitHub Actions (the **DualBus-macOS** artifact on the run page). Those are ad-hoc signed, not notarized, so after unzipping:
 
 ```sh
 xattr -dr com.apple.quarantine "Dual Bus.component" "Dual Bus.vst3"
@@ -47,8 +63,6 @@ cp -R "Dual Bus.component" ~/Library/Audio/Plug-Ins/Components/
 cp -R "Dual Bus.vst3" ~/Library/Audio/Plug-Ins/VST3/
 killall -9 AudioComponentRegistrar   # so Logic rescans
 ```
-
-A Developer ID signed and notarized build comes later (spec: simple signed build for the studio machines).
 
 ## Tests
 
