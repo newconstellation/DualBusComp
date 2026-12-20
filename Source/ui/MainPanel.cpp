@@ -591,14 +591,13 @@ void MainPanel::refresh (float dt)
     firePhase += dt;
     for (auto& k : pathB.knobs)
         if (auto* fk = dynamic_cast<FireKnob*> (k.get())) { fk->setPhase (firePhase); fk->repaint(); }
-    grGraph.setFrameRate (1.0f / std::max (dt, 0.001f));
     {
         // History display ballistics: instant attack, 50 ms release, so frame-to-frame
         // timing jitter doesn't read as GR jumping around.
         const float rel = 1.0f - std::exp (-dt / 0.05f);
         auto ballistic = [rel] (float& shown, float target) { shown = target > shown ? target : shown + (target - shown) * rel; return shown; };
         grGraph.push (ballistic (held.grShownA, param (ParamID::aOn) > 0.5f ? grA : 0.0f),
-                      ballistic (held.grShownB, param (ParamID::bOn) > 0.5f ? grB : 0.0f));
+                      ballistic (held.grShownB, param (ParamID::bOn) > 0.5f ? grB : 0.0f), dt);
     }
 
     pathA.steel->engraving = (int) param (ParamID::aMode) == 1

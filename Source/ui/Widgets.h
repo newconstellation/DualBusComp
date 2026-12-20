@@ -159,14 +159,14 @@ namespace Graphite
     public:
         GrGraph();
         void paint (juce::Graphics&) override;
-        void push (float grA, float grB);   // positive dB of reduction, called at the UI frame rate
-        void setFrameRate (float hz) { frameRate = hz; }
+        // Positive dB of reduction, called once per UI frame. dt is that frame's real length:
+        // each point keeps its own timestamp, so timer jitter never rescales the time axis.
+        void push (float grA, float grB, float dt);
         bool showA = true, showB = true;
 
     private:
         static constexpr int historyLen = 600;
-        std::array<float, historyLen> histA {}, histB {};
+        std::array<float, historyLen> histA {}, histB {}, histDt {};
         int write = 0, filled = 0;
-        float frameRate = 60.0f;
     };
 }
