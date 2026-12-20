@@ -81,7 +81,8 @@ xattr -cr "$WORK/au/root" "$WORK/vst3/root"
 for b in "$WORK/au/root/$NAME.component" "$WORK/vst3/root/$NAME.vst3"; do
     codesign --force --options runtime --timestamp --sign "$SIGN_APP" "$b"
     codesign --verify --deep --strict --verbose=2 "$b"
-    lipo "$b/Contents/MacOS/$NAME" -verify_arch arm64 x86_64
+    ARCHS=" $(lipo -archs "$b/Contents/MacOS/$NAME") "
+    [[ "$ARCHS" == *" arm64 "* && "$ARCHS" == *" x86_64 "* ]] || { echo "not universal: $b ($ARCHS)" >&2; exit 1; }
 done
 
 # Refresh the Audio Unit cache after installing, so hosts see the new version.
